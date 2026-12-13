@@ -177,7 +177,11 @@ export function ClusterPage() {
       </div>
 
       {(viewMode === '3d' || viewMode === 'split-3d') && (
-        <Cluster3DView heightClassName={viewMode === '3d' ? 'h-[560px]' : 'h-[400px]'} />
+        <Cluster3DView
+          heightClassName={
+            viewMode === '3d' ? 'h-[76vh] min-h-[600px]' : 'h-[64vh] min-h-[520px]'
+          }
+        />
       )}
 
       {viewMode === 'topology' && (

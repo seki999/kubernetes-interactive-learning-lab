@@ -500,7 +500,7 @@ export function Cluster3DView({
             className={
               isFullscreen
                 ? 'flex h-full w-[420px] max-w-[38vw] shrink-0 flex-col gap-3 overflow-y-auto pr-0.5'
-                : 'flex max-h-[600px] flex-col gap-3 overflow-auto'
+                : 'flex max-h-[76vh] min-h-[520px] flex-col gap-3 overflow-auto'
             }
           >
             {selectedNode && (
