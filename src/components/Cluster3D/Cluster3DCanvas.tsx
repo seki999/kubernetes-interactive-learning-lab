@@ -1,0 +1,624 @@
+import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { subscribeDomainEvents } from '@/simulation/event-bus/eventBus'
+import {
+  RELATION_EDGE_STYLES,
+  type Cluster3DNode,
+  type Cluster3DSceneGraph,
+  type ComponentShapeKind,
+} from './sceneGraphBuilder'
+import type { CameraTarget, TeachingAnimationSpec } from '@/teaching/types'
+
+export interface Cluster3DCanvasProps {
+  graph: Cluster3DSceneGraph
+  opacity: number
+  highlightComponents: string[]
+  selectedNodeId: string | null
+  cameraTarget: CameraTarget | null
+  autoTour: boolean
+  activeAnimation: TeachingAnimationSpec | null
+  darkMode: boolean
+  onSelectNode?: (node: Cluster3DNode) => void
+  onWebGLUnavailable?: () => void
+  heightClassName?: string
+}
+
+function detectWebGLSupport(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false
+  try {
+    const canvas = document.createElement('canvas')
+    const gl =
+      canvas.getContext('webgl2') ||
+      canvas.getContext('webgl') ||
+      canvas.getContext('experimental-webgl')
+    return Boolean(gl)
+  } catch {
+    return false
+  }
+}
+
+function createProceduralGeometry(kind: ComponentShapeKind): THREE.BufferGeometry {
+  switch (kind) {
+    case 'api-server':
+      return new THREE.OctahedronGeometry(1.05, 0)
+    case 'etcd':
+      return new THREE.CylinderGeometry(0.85, 0.85, 1.5, 6)
+    case 'scheduler':
+      return new THREE.ConeGeometry(0.9, 1.5, 5)
+    case 'controller-manager':
+      return new THREE.TorusKnotGeometry(0.62, 0.2, 48, 8)
+    case 'worker-node':
+      return new THREE.BoxGeometry(5.6, 0.55, 4.4)
+    case 'kubelet':
+      return new THREE.BoxGeometry(0.75, 0.75, 0.75)
+    case 'kube-proxy':
+      return new THREE.OctahedronGeometry(0.55, 0)
+    case 'container-runtime':
+      return new THREE.CylinderGeometry(0.55, 0.65, 0.55, 8)
+    case 'namespace':
+      return new THREE.BoxGeometry(2.4, 0.9, 1.2)
+    case 'pod':
+      return new THREE.CapsuleGeometry(0.42, 0.52, 6, 12)
+    case 'container':
+      return new THREE.BoxGeometry(0.24, 0.24, 0.24)
+    case 'deployment':
+      return new THREE.BoxGeometry(1.35, 1.15, 1.15)
+    case 'replicaset':
+      return new THREE.BoxGeometry(1.1, 0.85, 1.0)
+    case 'statefulset':
+      return new THREE.CylinderGeometry(0.65, 0.65, 1.35, 4)
+    case 'daemonset':
+      return new THREE.TorusGeometry(0.68, 0.22, 10, 24)
+    case 'service':
+      return new THREE.OctahedronGeometry(0.85, 0)
+    case 'endpoints':
+      return new THREE.DodecahedronGeometry(0.55, 0)
+    case 'ingress':
+      return new THREE.TorusGeometry(0.8, 0.24, 10, 20, Math.PI)
+    case 'configmap':
+      return new THREE.BoxGeometry(1.2, 0.55, 0.9)
+    case 'secret':
+      return new THREE.CylinderGeometry(0.6, 0.6, 1.1, 3)
+    case 'pvc':
+      return new THREE.CylinderGeometry(0.65, 0.65, 0.9, 12)
+    case 'pv':
+      return new THREE.CylinderGeometry(0.85, 0.85, 1.1, 16)
+    case 'job':
+      return new THREE.IcosahedronGeometry(0.7, 0)
+    case 'cronjob':
+      return new THREE.TorusGeometry(0.65, 0.2, 8, 20)
+    case 'hpa':
+      return new THREE.ConeGeometry(0.75, 1.3, 4)
+  }
+}
+
+function makeSpriteLabel(
+  text: string,
+  sublabel: string,
+  darkMode: boolean
+): THREE.Sprite {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 72
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = darkMode ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.9)'
+    ctx.strokeStyle = darkMode ? 'rgba(56, 189, 248, 0.5)' : 'rgba(14, 116, 144, 0.4)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(4, 4, 248, 64, 10)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = darkMode ? '#f8fafc' : '#0f172a'
+    ctx.font = 'bold 21px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText(text.slice(0, 22), 128, 32)
+
+    ctx.fillStyle = darkMode ? '#94a3b8' : '#475569'
+    ctx.font = '15px sans-serif'
+    ctx.fillText(sublabel.slice(0, 26), 128, 56)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.needsUpdate = true
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+  })
+  const sprite = new THREE.Sprite(material)
+  sprite.scale.set(2.9, 0.82, 1)
+  return sprite
+}
+
+function disposeObjectTree(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (
+      obj instanceof THREE.Mesh ||
+      obj instanceof THREE.Line ||
+      obj instanceof THREE.InstancedMesh
+    ) {
+      obj.geometry?.dispose()
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+      mats.forEach((mat) => {
+        if (!mat) return
+        if ('map' in mat && mat.map instanceof THREE.Texture) mat.map.dispose()
+        mat.dispose()
+      })
+    } else if (obj instanceof THREE.Sprite) {
+      obj.material.map?.dispose()
+      obj.material.dispose()
+    }
+  })
+}
+
+export default function Cluster3DCanvas({
+  graph,
+  opacity,
+  highlightComponents,
+  selectedNodeId,
+  cameraTarget,
+  autoTour,
+  activeAnimation,
+  darkMode,
+  onSelectNode,
+  onWebGLUnavailable,
+  heightClassName = 'h-[480px]',
+}: Cluster3DCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [webglReady, setWebglReady] = useState<boolean>(() => detectWebGLSupport())
+  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null)
+  const [liveEventBanner, setLiveEventBanner] = useState<string | null>(null)
+
+  // Mutable refs for animation loop without recreating WebGL context
+  const sceneRef = useRef<THREE.Scene | null>(null)
+  const dynamicGroupRef = useRef<THREE.Group | null>(null)
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
+  const controlsRef = useRef<OrbitControls | null>(null)
+  const clickableMeshesRef = useRef<Array<{ mesh: THREE.Object3D; node: Cluster3DNode }>>(
+    []
+  )
+  const pulseMeshesRef = useRef<
+    Array<{ mesh: THREE.Mesh; baseScale: number; speed: number }>
+  >([])
+  const particleMetaRef = useRef<{
+    mesh: THREE.InstancedMesh | null
+    tracks: Array<{
+      from: THREE.Vector3
+      to: THREE.Vector3
+      phase: number
+      speed: number
+    }>
+  }>({ mesh: null, tracks: [] })
+  const desiredCameraPosRef = useRef<THREE.Vector3 | null>(null)
+  const desiredLookAtRef = useRef<THREE.Vector3 | null>(null)
+  const autoTourRef = useRef(autoTour)
+  const onSelectRef = useRef(onSelectNode)
+  const eventBurstUntilRef = useRef<number>(0)
+
+  useEffect(() => {
+    autoTourRef.current = autoTour
+  }, [autoTour])
+
+  useEffect(() => {
+    onSelectRef.current = onSelectNode
+  }, [onSelectNode])
+
+  useEffect(() => {
+    if (!cameraTarget) return
+    desiredCameraPosRef.current = new THREE.Vector3(...cameraTarget.position)
+    desiredLookAtRef.current = new THREE.Vector3(...cameraTarget.lookAt)
+  }, [cameraTarget])
+
+  // Subscribe to real Kubernetes domain events to trigger burst animations (create/delete/schedule/scale/self-heal/rollout)
+  useEffect(() => {
+    return subscribeDomainEvents((event) => {
+      eventBurstUntilRef.current = performance.now() + 2600
+      setLiveEventBanner(`实时驱动动画：${event.type}`)
+      window.setTimeout(() => {
+        setLiveEventBanner((prev) =>
+          prev === `实时驱动动画：${event.type}` ? null : prev
+        )
+      }, 2800)
+    })
+  }, [])
+
+  // Notify parent if WebGL is unsupported
+  useEffect(() => {
+    if (!webglReady) {
+      onWebGLUnavailable?.()
+    }
+  }, [webglReady, onWebGLUnavailable])
+
+  // 1. Initialize Three.js WebGL context once
+  useEffect(() => {
+    if (!webglReady) return
+    const container = containerRef.current
+    if (!container) return
+
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      })
+    } catch {
+      queueMicrotask(() => setWebglReady(false))
+      return
+    }
+
+    const width = Math.max(container.clientWidth, 320)
+    const height = Math.max(container.clientHeight, 260)
+    // Performance safeguard: clamp device pixel ratio <= 2
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setSize(width, height)
+    container.innerHTML = ''
+    container.appendChild(renderer.domElement)
+
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(darkMode ? '#090f1f' : '#eef4fb')
+    sceneRef.current = scene
+
+    const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 220)
+    camera.position.set(0, 12.5, 25.5)
+    cameraRef.current = camera
+
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.dampingFactor = 0.07
+    controls.maxDistance = 65
+    controls.minDistance = 5
+    controls.target.set(0, 4.2, 0.5)
+    controls.update()
+    controlsRef.current = controls
+
+    // Lighting
+    const ambient = new THREE.AmbientLight(0xffffff, darkMode ? 0.72 : 0.92)
+    scene.add(ambient)
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0)
+    dirLight.position.set(14, 24, 18)
+    scene.add(dirLight)
+
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.35)
+    fillLight.position.set(-14, 10, -12)
+    scene.add(fillLight)
+
+    // Reference ground grid
+    const grid = new THREE.GridHelper(
+      34,
+      24,
+      darkMode ? 0x1e3a5f : 0x94a3b8,
+      darkMode ? 0x0f172a : 0xcbd5e1
+    )
+    grid.position.y = -4.2
+    scene.add(grid)
+
+    const dynamicGroup = new THREE.Group()
+    scene.add(dynamicGroup)
+    dynamicGroupRef.current = dynamicGroup
+
+    // Raycaster for hover + click selection
+    const raycaster = new THREE.Raycaster()
+    const pointer = new THREE.Vector2()
+
+    const pickHit = (clientX: number, clientY: number): Cluster3DNode | null => {
+      const rect = renderer.domElement.getBoundingClientRect()
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1
+      raycaster.setFromCamera(pointer, camera)
+      const objects = clickableMeshesRef.current.map((entry) => entry.mesh)
+      const hits = raycaster.intersectObjects(objects, false)
+      if (hits.length === 0) return null
+      const found = clickableMeshesRef.current.find(
+        (entry) => entry.mesh === hits[0].object
+      )
+      return found?.node ?? null
+    }
+
+    const handleClick = (event: MouseEvent) => {
+      const hit = pickHit(event.clientX, event.clientY)
+      if (hit) {
+        onSelectRef.current?.(hit)
+      }
+    }
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const hit = pickHit(event.clientX, event.clientY)
+      renderer.domElement.style.cursor = hit ? 'pointer' : 'grab'
+      setHoveredLabel(hit ? `${hit.label} (${hit.sublabel})` : null)
+    }
+
+    renderer.domElement.addEventListener('click', handleClick)
+    renderer.domElement.addEventListener('pointermove', handlePointerMove)
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            const w = Math.max(container.clientWidth, 240)
+            const h = Math.max(container.clientHeight, 200)
+            camera.aspect = w / h
+            camera.updateProjectionMatrix()
+            renderer.setSize(w, h)
+          })
+        : undefined
+    resizeObserver?.observe(container)
+
+    const dummy = new THREE.Object3D()
+    let rafId = 0
+    const startTime = performance.now()
+
+    const animate = () => {
+      rafId = window.requestAnimationFrame(animate)
+      const now = performance.now()
+      const elapsed = (now - startTime) / 1000
+      const burstActive = now < eventBurstUntilRef.current
+
+      // Smooth camera transition toward target
+      if (desiredCameraPosRef.current && desiredLookAtRef.current) {
+        camera.position.lerp(desiredCameraPosRef.current, 0.08)
+        controls.target.lerp(desiredLookAtRef.current, 0.08)
+        if (camera.position.distanceTo(desiredCameraPosRef.current) < 0.2) {
+          desiredCameraPosRef.current = null
+          desiredLookAtRef.current = null
+        }
+      } else if (autoTourRef.current) {
+        const radius = 24
+        camera.position.x = Math.sin(elapsed * 0.22) * radius
+        camera.position.z = Math.cos(elapsed * 0.22) * radius
+        camera.position.y = 10.5 + Math.sin(elapsed * 0.35) * 2.4
+      }
+
+      // Pulse highlighted / faulty components
+      for (const item of pulseMeshesRef.current) {
+        const factor = 1 + Math.sin(elapsed * item.speed) * (burstActive ? 0.14 : 0.08)
+        item.mesh.scale.setScalar(item.baseScale * factor)
+        if (item.mesh.userData.spin) {
+          item.mesh.rotation.y += 0.012
+        }
+      }
+
+      // Animate InstancedMesh flowing particles along active edges
+      const pMeta = particleMetaRef.current
+      if (pMeta.mesh && pMeta.tracks.length > 0) {
+        const speedBoost = burstActive ? 2.0 : 1.0
+        pMeta.tracks.forEach((track, i) => {
+          const t = (elapsed * track.speed * speedBoost + track.phase) % 1
+          dummy.position.lerpVectors(track.from, track.to, t)
+          dummy.scale.setScalar(burstActive ? 1.3 : 1.0)
+          dummy.updateMatrix()
+          pMeta.mesh!.setMatrixAt(i, dummy.matrix)
+        })
+        pMeta.mesh.instanceMatrix.needsUpdate = true
+      }
+
+      controls.update()
+      renderer.render(scene, camera)
+    }
+
+    animate()
+
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      resizeObserver?.disconnect()
+      renderer.domElement.removeEventListener('click', handleClick)
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove)
+      controls.dispose()
+      disposeObjectTree(scene)
+      renderer.dispose()
+      sceneRef.current = null
+      dynamicGroupRef.current = null
+      cameraRef.current = null
+      controlsRef.current = null
+      clickableMeshesRef.current = []
+      pulseMeshesRef.current = []
+      particleMetaRef.current = { mesh: null, tracks: [] }
+    }
+  }, [webglReady, darkMode])
+
+  // 2. Rebuild dynamic meshes whenever graph / opacity / highlights / selection change
+  useEffect(() => {
+    const group = dynamicGroupRef.current
+    if (!group) return
+
+    disposeObjectTree(group)
+    group.clear()
+    clickableMeshesRef.current = []
+    pulseMeshesRef.current = []
+    particleMetaRef.current = { mesh: null, tracks: [] }
+
+    const highlightSet = new Set(highlightComponents.map((h) => h.toLowerCase()))
+
+    // Render all 3D Nodes
+    for (const node of graph.nodes) {
+      const isHighlighted =
+        node.id === selectedNodeId ||
+        highlightSet.has(node.componentId.toLowerCase()) ||
+        highlightSet.has(node.id.toLowerCase()) ||
+        highlightSet.has(node.label.toLowerCase())
+
+      const geometry = createProceduralGeometry(node.componentId)
+      const isWireframeLayer = node.componentId === 'namespace'
+
+      const material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(node.color),
+        transparent: true,
+        opacity: isWireframeLayer ? Math.min(0.45, opacity) : opacity,
+        roughness: 0.35,
+        metalness: 0.25,
+        wireframe: isWireframeLayer,
+        emissive: new THREE.Color(
+          node.health === 'fault' ? '#ef4444' : isHighlighted ? '#38bdf8' : '#000000'
+        ),
+        emissiveIntensity: node.health === 'fault' ? 0.65 : isHighlighted ? 0.55 : 0,
+      })
+
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.position.set(...node.position)
+      if (
+        node.componentId === 'controller-manager' ||
+        node.componentId === 'api-server'
+      ) {
+        mesh.userData.spin = true
+      }
+      group.add(mesh)
+      clickableMeshesRef.current.push({ mesh, node })
+
+      if (isHighlighted || node.health === 'fault' || node.health === 'pending') {
+        pulseMeshesRef.current.push({
+          mesh,
+          baseScale: isHighlighted ? 1.14 : 1.0,
+          speed: node.health === 'fault' ? 6.0 : 3.2,
+        })
+      }
+
+      // Add glowing halo ring around API Server, Faulty nodes, or Selected/Highlighted node
+      if (node.componentId === 'api-server' || node.health === 'fault' || isHighlighted) {
+        const ringGeo = new THREE.RingGeometry(1.15, 1.32, 28)
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: node.health === 'fault' ? 0xef4444 : 0x38bdf8,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.75,
+        })
+        const ring = new THREE.Mesh(ringGeo, ringMat)
+        ring.position.set(node.position[0], node.position[1], node.position[2])
+        ring.rotation.x = Math.PI / 2
+        group.add(ring)
+      }
+
+      // Floating readable canvas sprite label
+      const labelSprite = makeSpriteLabel(node.label, node.sublabel, darkMode)
+      labelSprite.position.set(
+        node.position[0],
+        node.position[1] + (node.componentId === 'worker-node' ? -0.95 : 1.35),
+        node.position[2]
+      )
+      group.add(labelSprite)
+    }
+
+    // InstancedMesh optimization for all repeated Container mini-cubes
+    if (graph.containers.length > 0) {
+      const containerGeo = new THREE.BoxGeometry(0.26, 0.26, 0.26)
+      const containerMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.25,
+        metalness: 0.2,
+      })
+      const instancedContainers = new THREE.InstancedMesh(
+        containerGeo,
+        containerMat,
+        graph.containers.length
+      )
+      const dummy = new THREE.Object3D()
+      const color = new THREE.Color()
+      graph.containers.forEach((c, idx) => {
+        dummy.position.set(...c.position)
+        dummy.updateMatrix()
+        instancedContainers.setMatrixAt(idx, dummy.matrix)
+        color.set(c.color)
+        instancedContainers.setColorAt(idx, color)
+      })
+      instancedContainers.instanceMatrix.needsUpdate = true
+      if (instancedContainers.instanceColor) {
+        instancedContainers.instanceColor.needsUpdate = true
+      }
+      group.add(instancedContainers)
+    }
+
+    // Render 4 distinct connection line types + capped InstancedMesh particle pool
+    const particleTracks: Array<{
+      from: THREE.Vector3
+      to: THREE.Vector3
+      phase: number
+      speed: number
+    }> = []
+
+    const MAX_PARTICLES = 120
+
+    for (const edge of graph.edges) {
+      const style = RELATION_EDGE_STYLES[edge.relation]
+      const start = new THREE.Vector3(...edge.from)
+      const end = new THREE.Vector3(...edge.to)
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([start, end])
+
+      if (style.dashed) {
+        const dashedMat = new THREE.LineDashedMaterial({
+          color: new THREE.Color(style.color),
+          dashSize: 0.4,
+          gapSize: 0.24,
+          transparent: true,
+          opacity: 0.78,
+        })
+        const line = new THREE.Line(lineGeo, dashedMat)
+        line.computeLineDistances()
+        group.add(line)
+      } else {
+        const lineMat = new THREE.LineBasicMaterial({
+          color: new THREE.Color(style.color),
+          transparent: true,
+          opacity: edge.relation === 'traffic' ? 0.9 : 0.72,
+        })
+        const line = new THREE.Line(lineGeo, lineMat)
+        group.add(line)
+      }
+
+      // Direction cone near target endpoint
+      const dir = new THREE.Vector3().subVectors(end, start)
+      const len = dir.length()
+      if (len > 0.5) {
+        dir.normalize()
+        const arrowPos = new THREE.Vector3().copy(start).addScaledVector(dir, len * 0.72)
+        const coneGeo = new THREE.ConeGeometry(0.13, 0.36, 6)
+        const coneMat = new THREE.MeshBasicMaterial({ color: style.color })
+        const cone = new THREE.Mesh(coneGeo, coneMat)
+        cone.position.copy(arrowPos)
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+        group.add(cone)
+      }
+
+      if (edge.animated && particleTracks.length < MAX_PARTICLES) {
+        particleTracks.push({
+          from: start,
+          to: end,
+          phase: (particleTracks.length * 0.27) % 1,
+          speed: edge.relation === 'traffic' ? 0.52 : 0.36,
+        })
+      }
+    }
+
+    if (particleTracks.length > 0) {
+      const pGeo = new THREE.SphereGeometry(0.16, 8, 8)
+      const pMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      const pInst = new THREE.InstancedMesh(pGeo, pMat, particleTracks.length)
+      group.add(pInst)
+      particleMetaRef.current = { mesh: pInst, tracks: particleTracks }
+    }
+  }, [graph, opacity, highlightComponents, selectedNodeId, darkMode, activeAnimation])
+
+  if (!webglReady) {
+    return null
+  }
+
+  return (
+    <div
+      className={`relative w-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 ${heightClassName}`}
+    >
+      <div ref={containerRef} className="h-full w-full" data-testid="cluster-3d-canvas" />
+
+      {hoveredLabel && (
+        <div className="pointer-events-none absolute top-3 left-3 rounded-md bg-slate-900/85 px-2.5 py-1 text-xs font-medium text-white shadow">
+          {hoveredLabel} · 点击查看详情
+        </div>
+      )}
+
+      {(liveEventBanner || activeAnimation?.labelZh) && (
+        <div className="pointer-events-none absolute right-3 bottom-3 rounded-md bg-sky-600/90 px-3 py-1.5 text-xs font-semibold text-white shadow">
+          {liveEventBanner ?? `动画：${activeAnimation?.labelZh}`}
+        </div>
+      )}
+    </div>
+  )
+}

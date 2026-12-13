@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useEtcdStore } from '@/kubernetes/api-server/store'
 import { formatAge } from '@/terminal/formatter/table'
 import { ResourceDetailPanel } from '@/components/ResourceDetailPanel'
 import { ClusterTopology } from '@/components/Topology/ClusterTopology'
+import { Cluster3DView } from '@/components/Cluster3D/Cluster3DView'
 import { ClusterExperienceControls } from '@/components/ClusterExperienceControls'
 import { RESOURCE_CONCEPTS } from '@/data/resourceConcepts'
+import { progressEngine } from '@/teaching'
 import { ALL_RESOURCE_KINDS, isClusterScoped } from '@/types/k8s'
 import type {
   KubernetesResource,
@@ -61,21 +64,34 @@ function getStatusSummary(resource: KubernetesResource): string {
   }
 }
 
-type ViewMode = 'list' | 'topology'
+type ViewMode = 'split-3d' | '3d' | 'topology' | 'list'
 
-/**
- * "虚拟集群"页面：资源列表 + 点击查看详情面板（对应需求文档"资源列表"和"资源详情面板"），
- * 以及一个只读的集群拓扑图视图（对应需求文档第七节、第十一节"集群可视化"），
- * 两种视图通过顶部的 列表/拓扑图 切换。
- */
 export function ClusterPage() {
+  const [searchParams] = useSearchParams()
+  const initialViewParam = searchParams.get('view')
+  const initialMode: ViewMode =
+    initialViewParam === '3d'
+      ? '3d'
+      : initialViewParam === 'topology'
+        ? 'topology'
+        : initialViewParam === 'list'
+          ? 'list'
+          : 'split-3d'
+
   const resources = useEtcdStore((state) => state.resources)
   const allResources = useMemo(() => Object.values(resources), [resources])
 
-  const [viewMode, setViewMode] = useState<ViewMode>('list')
+  const [viewMode, setViewMode] = useState<ViewMode>(initialMode)
   const [selectedKind, setSelectedKind] = useState<ResourceKind>('Pod')
   const [selectedNamespace, setSelectedNamespace] = useState('__all__')
   const [selectedUid, setSelectedUid] = useState<string | null>(null)
+
+  useEffect(() => {
+    progressEngine.recordSession({
+      route: '/cluster',
+      title: '3D 动态虚拟集群',
+    })
+  }, [])
 
   const namespaces = useMemo(
     () =>
@@ -104,46 +120,73 @@ export function ClusterPage() {
   return (
     <div className="flex h-full flex-col gap-3">
       <div>
-        <h1 className="text-xl font-bold">虚拟集群</h1>
+        <h1 className="text-xl font-bold">虚拟集群 · 3D 动态架构</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          查看虚拟集群中的资源，点击某一行可以查看详情、YAML、状态和 Events。
+          在 3D 动态架构、2D 拓扑图与资源列表之间自由切换；点击任意 3D
+          模型或资源行可查看详情、YAML、状态、Events 与双人语音讲解。
         </p>
       </div>
 
       <ClusterExperienceControls />
 
-      <div className="flex gap-1 text-sm">
+      <div className="flex flex-wrap gap-1.5 text-sm">
         <button
           type="button"
-          onClick={() => setViewMode('list')}
-          className={`rounded-md border px-3 py-1 ${
-            viewMode === 'list'
+          onClick={() => setViewMode('split-3d')}
+          className={`rounded-md border px-3 py-1 font-medium ${
+            viewMode === 'split-3d'
               ? 'border-sky-400 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950 dark:text-sky-300'
               : 'border-slate-300 dark:border-slate-600'
           }`}
         >
-          列表
+          3D 架构 + 资源列表
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('3d')}
+          className={`rounded-md border px-3 py-1 font-medium ${
+            viewMode === '3d'
+              ? 'border-sky-400 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950 dark:text-sky-300'
+              : 'border-slate-300 dark:border-slate-600'
+          }`}
+        >
+          沉浸式 3D 视图
         </button>
         <button
           type="button"
           onClick={() => setViewMode('topology')}
-          className={`rounded-md border px-3 py-1 ${
+          className={`rounded-md border px-3 py-1 font-medium ${
             viewMode === 'topology'
               ? 'border-sky-400 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950 dark:text-sky-300'
               : 'border-slate-300 dark:border-slate-600'
           }`}
         >
-          拓扑图
+          2D 拓扑图
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('list')}
+          className={`rounded-md border px-3 py-1 font-medium ${
+            viewMode === 'list'
+              ? 'border-sky-400 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950 dark:text-sky-300'
+              : 'border-slate-300 dark:border-slate-600'
+          }`}
+        >
+          纯列表
         </button>
       </div>
 
+      {(viewMode === '3d' || viewMode === 'split-3d') && (
+        <Cluster3DView heightClassName={viewMode === '3d' ? 'h-[560px]' : 'h-[400px]'} />
+      )}
+
       {viewMode === 'topology' && (
-        <div className="min-h-0 flex-1">
+        <div className="min-h-[480px] flex-1">
           <ClusterTopology />
         </div>
       )}
 
-      {viewMode === 'list' && (
+      {(viewMode === 'list' || viewMode === 'split-3d') && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <select
@@ -240,7 +283,7 @@ export function ClusterPage() {
             </div>
           </section>
 
-          <div className="flex min-h-0 flex-1 gap-3">
+          <div className="flex min-h-[260px] flex-1 gap-3">
             <div className="min-w-0 flex-1 overflow-auto rounded-md border border-slate-200 dark:border-slate-800">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">

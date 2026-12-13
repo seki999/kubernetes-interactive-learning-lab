@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { traceSourceLabel, useTraceStore } from '@/stores/useTraceStore'
+import { Cluster3DView } from '@/components/Cluster3D/Cluster3DView'
+import { TeachingPlayer } from '@/components/Teaching/TeachingPlayer'
+import {
+  TRACE_SCENARIO_GUIDES,
+  TRACE_SCENARIO_SCRIPTS,
+} from '@/data/teaching/traceScenarioScripts'
+import { FAULTS } from '@/data/faults/faults'
+import { runKubectlCommand } from '@/terminal/commands/runKubectlCommand'
+import { applyYaml } from '@/simulation/yaml/apply/applyYamlDocuments'
+import { highlightEngine, progressEngine, useTeachingStore } from '@/teaching'
 import type { KubernetesTrace, KubernetesTraceStep, TraceComponent } from '@/types/trace'
 
 const COMPONENTS: TraceComponent[] = [
@@ -21,6 +31,26 @@ const COMPONENTS: TraceComponent[] = [
   'statefulset-controller',
   'ingress-controller',
 ]
+
+const TRACE_COMPONENT_TO_3D: Record<TraceComponent, string[]> = {
+  kubectl: ['api-server'],
+  'api-server': ['api-server'],
+  etcd: ['etcd', 'api-server'],
+  admission: ['api-server'],
+  'deployment-controller': ['controller-manager', 'deployment'],
+  'replicaset-controller': ['controller-manager', 'replicaset'],
+  scheduler: ['scheduler', 'worker-node'],
+  kubelet: ['kubelet', 'container-runtime', 'pod'],
+  'endpoint-controller': ['controller-manager', 'endpoints', 'service'],
+  'pvc-controller': ['controller-manager', 'pvc', 'pv'],
+  'node-controller': ['controller-manager', 'worker-node'],
+  'job-controller': ['controller-manager', 'job'],
+  'cronjob-controller': ['controller-manager', 'cronjob'],
+  'daemonset-controller': ['controller-manager', 'daemonset'],
+  'hpa-controller': ['controller-manager', 'hpa'],
+  'statefulset-controller': ['controller-manager', 'statefulset'],
+  'ingress-controller': ['controller-manager', 'ingress', 'service'],
+}
 
 function duration(startedAt?: number, finishedAt?: number): string {
   if (startedAt === undefined || finishedAt === undefined) return '—'
@@ -59,12 +89,36 @@ export function TracePage() {
   const playbackSpeed = useTraceStore((state) => state.playbackSpeed)
   const playbackTraceId = useTraceStore((state) => state.playbackTraceId)
   const playbackStep = useTraceStore((state) => state.playbackStep)
+  const teachingHighlights = useTeachingStore((state) => state.highlights.components)
+
   const [selectedTraceId, setSelectedTraceId] = useState<string>()
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string>(
+    TRACE_SCENARIO_GUIDES[0].id
+  )
+  const [quickCommand, setQuickCommand] = useState<string>(
+    TRACE_SCENARIO_GUIDES[0].triggerCommand ?? 'kubectl get pods -A'
+  )
+  const [triggerLog, setTriggerLog] = useState<string | null>(null)
   const [commandFilter, setCommandFilter] = useState('')
   const [resourceFilter, setResourceFilter] = useState('')
   const [componentFilter, setComponentFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const activeStepRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    progressEngine.recordSession({
+      route: '/traces',
+      title: 'Kubernetes 请求追踪与 3D 流程',
+    })
+  }, [])
+
+  const activeScenario = useMemo(
+    () =>
+      TRACE_SCENARIO_GUIDES.find((s) => s.id === selectedScenarioId) ??
+      TRACE_SCENARIO_GUIDES[0],
+    [selectedScenarioId]
+  )
+  const activeScenarioScript = TRACE_SCENARIO_SCRIPTS[activeScenario.id]
 
   const filteredTraces = useMemo(
     () =>
@@ -113,6 +167,65 @@ export function TracePage() {
     }
   }, [autoScroll, playbackStep])
 
+  const activeTraceStep =
+    selected && playbackTraceId === selected.id && playbackStep >= 0
+      ? selected.steps[playbackStep]
+      : selected?.steps[0]
+
+  const active3DHighlights = useMemo(() => {
+    const set = new Set<string>(teachingHighlights)
+    if (activeTraceStep) {
+      for (const comp of TRACE_COMPONENT_TO_3D[activeTraceStep.component] ?? []) {
+        set.add(comp)
+      }
+      for (const ref of activeTraceStep.relatedResources ?? []) {
+        set.add(ref.kind.toLowerCase())
+        set.add(ref.name.toLowerCase())
+      }
+    }
+    return [...set]
+  }, [activeTraceStep, teachingHighlights])
+
+  const handleTriggerScenario = () => {
+    if (activeScenario.triggerCommand) {
+      const res = runKubectlCommand(activeScenario.triggerCommand)
+      setTriggerLog(
+        `$ ${activeScenario.triggerCommand}\n${res.lines.slice(0, 4).join('\n')}`
+      )
+    } else if (activeScenario.triggerYaml) {
+      const res = applyYaml(activeScenario.triggerYaml)
+      setTriggerLog(
+        res.syntaxError
+          ? `YAML 错误：${res.syntaxError}`
+          : `已应用：${res.appliedNames.join(', ')}`
+      )
+    } else if (activeScenario.triggerFaultId) {
+      const fault = FAULTS.find((f) => f.id === activeScenario.triggerFaultId)
+      if (fault?.interactive) {
+        fault.inject()
+        setTriggerLog(`已注入故障「${fault.title}」：${fault.visualHint}`)
+      }
+    }
+    const latest = useTraceStore.getState().traces[0]
+    if (latest) {
+      setSelectedTraceId(latest.id)
+      useTraceStore.getState().replayFrom(latest.id, -1)
+    }
+    progressEngine.completeDailyTask('trace-replay')
+  }
+
+  const handleRunQuickCommand = () => {
+    const cmd = quickCommand.trim()
+    if (!cmd) return
+    const res = runKubectlCommand(cmd)
+    setTriggerLog(`$ ${cmd}\n${res.lines.slice(0, 4).join('\n')}`)
+    const latest = useTraceStore.getState().traces[0]
+    if (latest) {
+      setSelectedTraceId(latest.id)
+      useTraceStore.getState().replayFrom(latest.id, -1)
+    }
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -120,7 +233,8 @@ export function TracePage() {
           <h1 className="text-xl font-bold">Kubernetes 请求追踪器</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
             查看 kubectl 或 YAML Apply 从请求解析、API Server、虚拟 etcd、Controller、
-            Scheduler 到 Kubelet 的完整教学模拟链路。这里不发送真实网络请求。
+            Scheduler 到 Kubelet 的完整教学模拟链路，同步联动 3D 运行流程与 Alex &amp; Ken
+            双人讲解。这里不发送真实网络请求。
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -159,6 +273,109 @@ export function TracePage() {
         </div>
       </div>
 
+      {/* 14 Core Kubernetes Trace Scenarios + 3D Flow & Dual-Speaker Player */}
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold">14 大核心场景运行原理与一键真实触发</h2>
+          <button
+            type="button"
+            onClick={handleTriggerScenario}
+            className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+          >
+            ▶ {activeScenario.triggerLabelZh}
+          </button>
+        </div>
+
+        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+          {TRACE_SCENARIO_GUIDES.map((scenario) => (
+            <button
+              key={scenario.id}
+              type="button"
+              onClick={() => {
+                setSelectedScenarioId(scenario.id)
+                if (scenario.triggerCommand) {
+                  setQuickCommand(scenario.triggerCommand)
+                }
+              }}
+              className={`rounded-full px-2.5 py-1 font-medium transition ${
+                selectedScenarioId === scenario.id
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
+              }`}
+            >
+              {scenario.title}
+            </button>
+          ))}
+        </div>
+
+        {/* Real Kubernetes vs Browser Simulator Comparison */}
+        <div className="mt-3 grid gap-2 text-xs md:grid-cols-2">
+          <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-2.5 dark:border-sky-900 dark:bg-sky-950/30">
+            <p className="font-bold text-sky-800 dark:text-sky-300">
+              真实 Kubernetes 行为原理
+            </p>
+            <p className="mt-1 leading-relaxed text-slate-700 dark:text-slate-200">
+              {activeScenario.realK8sPrincipleZh}
+            </p>
+          </div>
+          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 dark:border-amber-900 dark:bg-amber-950/30">
+            <p className="font-bold text-amber-800 dark:text-amber-300">
+              当前浏览器模拟器简化范围
+            </p>
+            <p className="mt-1 leading-relaxed text-slate-700 dark:text-slate-200">
+              {activeScenario.simulatorSimplificationZh}
+            </p>
+          </div>
+        </div>
+
+        {/* Interactive User Trigger Input */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            aria-label="在追踪器中执行 kubectl 触发 Trace"
+            value={quickCommand}
+            onChange={(e) => setQuickCommand(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleRunQuickCommand()
+            }}
+            placeholder="输入 kubectl 命令直接触发真实 Trace，如 kubectl create pod demo --image=nginx:1.27"
+            className="min-w-0 flex-1 rounded-md border border-slate-300 bg-slate-900 px-3 py-1.5 font-mono text-xs text-sky-300 dark:border-slate-700"
+          />
+          <button
+            type="button"
+            onClick={handleRunQuickCommand}
+            className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+          >
+            执行并追踪
+          </button>
+        </div>
+
+        {triggerLog && (
+          <pre className="mt-2 overflow-x-auto rounded-md bg-slate-900 p-2 font-mono text-xs text-emerald-300">
+            {triggerLog}
+          </pre>
+        )}
+
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <Cluster3DView
+            compact
+            hidePlayer
+            externalHighlights={active3DHighlights}
+            heightClassName="h-64"
+          />
+          <TeachingPlayer
+            script={activeScenarioScript}
+            compact
+            onRunCommand={(cmd) => {
+              setQuickCommand(cmd)
+              const res = runKubectlCommand(cmd)
+              setTriggerLog(`$ ${cmd}\n${res.lines.slice(0, 4).join('\n')}`)
+            }}
+          />
+        </div>
+      </section>
+
+      {/* Existing Filters */}
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
         <input
           aria-label="按命令过滤"
@@ -220,7 +437,8 @@ export function TracePage() {
         </label>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      {/* Live Recorded Traces & Event Timeline */}
+      <div className="grid min-h-[360px] flex-1 gap-3 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className="overflow-auto rounded-lg border border-slate-200 p-2 dark:border-slate-800">
           {filteredTraces.length === 0 ? (
             <p className="p-3 text-sm text-slate-500">暂无符合条件的追踪记录。</p>
@@ -261,7 +479,8 @@ export function TracePage() {
         <section className="min-h-0 overflow-auto rounded-lg border border-slate-200 p-4 dark:border-slate-800">
           {!selected ? (
             <p className="text-sm text-slate-500">
-              执行一条 kubectl 命令或在 YAML 实验室应用配置后，追踪会显示在这里。
+              执行一条 kubectl 命令或在 YAML
+              实验室应用配置，或点击上方“一键触发”按钮，追踪会实时显示在这里。
             </p>
           ) : (
             <div className="space-y-4">
@@ -401,32 +620,35 @@ export function TracePage() {
                             </div>
                           </div>
                         </details>
-                        <div className="mt-2 flex gap-2">
+                        <div className="mt-2 flex flex-wrap gap-2">
                           {step.relatedResources?.map((ref) => (
                             <button
                               key={ref.uid || `${ref.kind}-${ref.name}-${ref.namespace}`}
                               type="button"
                               className="rounded bg-sky-50 px-2 py-1 text-xs text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/50"
                               onClick={() => {
-                                alert(`联动高亮：${ref.kind} ${ref.name}`)
-                                // To implement actual navigation:
-                                // window.location.hash = `#/cluster`;
-                                // Then pass selection context.
+                                highlightEngine.setHighlights({
+                                  components: [
+                                    ref.kind.toLowerCase(),
+                                    ref.name.toLowerCase(),
+                                  ],
+                                })
+                                window.location.hash = '#/cluster?view=3d'
                               }}
                             >
-                              查看 {ref.kind}
+                              在 3D 集群定位 {ref.kind}/{ref.name}
                             </button>
                           ))}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              useTraceStore.getState().replayFrom(selected.id, index - 1)
+                            }
+                            className="text-xs text-sky-600 hover:underline dark:text-sky-400"
+                          >
+                            从此步骤重播
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            useTraceStore.getState().replayFrom(selected.id, index - 1)
-                          }
-                          className="mt-2 text-xs text-sky-600 hover:underline dark:text-sky-400"
-                        >
-                          从此步骤重播
-                        </button>
                       </div>
                     </li>
                   )

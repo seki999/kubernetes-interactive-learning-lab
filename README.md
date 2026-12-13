@@ -1,101 +1,101 @@
-# Kubernetes 中文交互学习实验室
+# Kubernetes 中文交互学习实验室 2.0
 
-> 本项目是 Kubernetes 教学模拟器，**不会连接或操作真实 Kubernetes 集群**。所有资源和命令均在浏览器本地内存中模拟执行，刷新页面即可重置，不会对任何真实基础设施产生影响。
+> 本项目是 Kubernetes 教学模拟器，**不会连接或操作真实 Kubernetes 集群**。所有资源、3D 架构动画、命令和配置均在浏览器本地内存中模拟执行，刷新页面或重置即可还原，不会对任何真实基础设施产生影响。
 
-一个完全基于前端技术实现的 Kubernetes 中文交互式学习网站：不依赖后端服务器、不依赖数据库、不连接真实 Kubernetes 集群，所有 kubectl 命令、YAML 编辑、资源调度、控制器行为都在浏览器里用一套简化的虚拟 API Server / Scheduler / Kubelet / Controller 模拟出来，配合 30 节图文课程、25 个动手实验、19 个故障排查场景，帮助中文用户直观理解 Kubernetes 的核心概念。
+一个完全基于浏览器前端技术实现的 **Kubernetes 2.0 沉浸式交互学习平台**：无需后端服务器、无需付费 LLM API、无需真实集群，保留全部原有课程、命令、YAML、实验、故障场景、请求追踪、架构设计器和进度管理，并全面升级为集 **3D 动态架构、Alex & Ken 双人技术对话、Web Speech 语音朗读、交互实战与多题型知识检查** 于一体的云原生学习实验室。
 
-在线体验：`https://seki999.github.io/kubernetes-interactive-learning-lab/#/`（需要先按下文"部署到 GitHub Pages"开启）。
+在线体验：`https://seki999.github.io/kubernetes-interactive-learning-lab/#/`
 
-## 功能总览
+---
 
-### 已完整实现
+## 2.0 核心升级亮点
 
-- **虚拟 Kubernetes 核心**：内存中的虚拟 etcd（可选 IndexedDB 持久化）+ 虚拟 API Server（CRUD、结构校验、Events）+ 简化 Scheduler（按 CPU/内存 requests、Taint/Toleration 匹配节点）+ Kubelet 状态机（Pending → ContainerCreating → Running / ImagePullBackOff / CrashLoopBackOff）。
-- **控制器**：Deployment/ReplicaSet 控制器（副本数调谐、自愈，滚动更新按 `maxSurge`/`maxUnavailable`（支持整数和百分比）分批替换新旧 ReplicaSet，保留 revision 历史，支持 `rollout undo` 回滚）、Endpoint 控制器（Service selector 匹配 + Endpoints 自动刷新）、PVC-PV 绑定控制器、Node 故障 → Pod 驱逐重新调度控制器、DaemonSet 控制器（每个符合条件的 Node 一个 Pod）、HorizontalPodAutoscaler 控制器（基于可控 Metrics Simulator 的自动扩缩容，支持 Deployment 和 StatefulSet 作为 `scaleTargetRef`，含冷却时间和缩容稳定窗口的简化模拟）、StatefulSet 控制器（轻量版：稳定命名/身份的 Pod，不模拟有序生命周期）、Ingress 控制器（静态校验引用的 backend Service 是否存在，不做真实流量转发）。
-- **支持的资源类型**：Pod、Deployment、ReplicaSet、StatefulSet、Service、Endpoints、Node、Namespace、ConfigMap、Secret、PersistentVolumeClaim、PersistentVolume、Job、CronJob、DaemonSet、HorizontalPodAutoscaler（HPA）、Ingress。
-- **交互工具**：
-  - kubectl 终端（基于 xterm.js），支持 `get/describe/create/apply/delete/expose/scale/set image/logs/top/cordon/uncordon/drain/taint/label/annotate/config/api-resources/explain` 等子命令和自动补全；
-  - YAML 实验室（Monaco 编辑器），支持实时结构校验、`apply -f`/`delete -f`、应用前后差异预览；
-  - 资源列表 + 详情面板（YAML/状态/Events），Deployment 详情面板内置"负载模拟"面板，可显式设置 CPU/内存使用率、每秒请求数，一键触发流量增长/下降/突发/周期流量/单 Pod 故障；
-  - 拖拽式架构设计器（简化版）。
-- **可视化**：只读集群拓扑图（Namespace → Node → Pod → Service 层级关系）、Pod 创建调度动画、Deployment 扩缩容动画、Service 流量动画，均由领域事件总线驱动，与模拟核心解耦。
-- **学习内容**：32 节课程（学习目标、概念说明、架构图、操作步骤、命令示例、可选 YAML 示例、自动验证、知识检查题、常见错误、总结）、28 个动手实验（25 个可交互自动检查完成情况）、19 个故障注入/排查场景（14 个可交互注入和一键修复）、学习进度看板（完成率、命令掌握率、资源掌握情况、连续学习天数、导入导出）。
+### 1. 统一教学引擎（Teaching Engine）
 
-### 明确简化或尚未实现
+位于 `src/teaching/`，通过统一教学事件总线与原有 Kubernetes 模拟领域事件总线（`eventBus`）实时联动：
 
-为了保证诚实透明，以下内容会在界面里明确提示，不会假装已经支持：
+- **DialogueEngine**：Alex（资深 Kubernetes 云架构师）与 Ken（软件工程师）双人真实技术对话脚本管理，支持中/英/双语切换与知识点跳转。
+- **SpeechEngine**：基于 Web Speech API（`SpeechSynthesis`）实现播放/暂停/继续/停止、语速调节、双角色独立声线选择、中英/双语字幕、页面切换自动停止、首次播放需用户点击触发；浏览器不支持语音时自动优雅降级为文字同步教学。
+- **TimelineEngine**：由真实语音 `onend` 事件和虚拟集群领域事件驱动步骤推进，而非死板固定延时。
+- **SceneEngine & HighlightEngine**：同步驱动 3D 摄像机聚焦、组件动画、终端命令与 Monaco YAML 精确行高亮。
+- **PracticeEngine**：优先验证虚拟 etcd 真实资源状态与真实命令输出，接受等价正确命令（如 `kubectl get po -A` 等价于 `kubectl get pods --all-namespaces`）。
+- **QuizEngine & ProgressEngine**：支持 8 种题型（单选、多选、判断、命令输入、YAML 填空、故障分析、组件关系、虚拟集群状态验证），自动收集错题本、薄弱知识点分析、断点续学、已掌握课程标记与自定义复习计划。
 
-- **不支持的资源类型**：PodDisruptionBudget、RBAC（Role/RoleBinding/ServiceAccount）、NetworkPolicy。相关课程/实验/故障场景会明确标注"尚未实现"或"仅作参考说明"，不提供可交互验证。（Job/CronJob/DaemonSet/HorizontalPodAutoscaler/StatefulSet/Ingress 已实现，见上方"支持的资源类型"。）
-- **StatefulSet 是轻量版**：可以创建、会自愈（单独删除某个 Pod 会用同一个名字重建），但不实现真实 StatefulSet 默认的 OrderedReady 有序生命周期（一次调谐会把缺失序号的 Pod 一次性创建齐），也不模拟 `volumeClaimTemplates` 自动生成每个副本独立的 PVC，不模拟 Headless Service 的 DNS 解析。
-- **Ingress 只做静态校验和展示**：可以创建、会校验每条规则和 `defaultBackend` 引用的 backend Service 是否存在（不存在时会在 Events 和 `kubectl describe` 里提示），拓扑图会画出 Ingress → Service 的连线；但不运行真实的 Ingress Controller，不做实际的 HTTP(S) 流量转发或 TLS 终止，也不分配负载均衡器地址。
-- **`kubectl exec` / `kubectl edit`**：直接返回"尚未实现"提示，不做假装。
-- **`kubectl rollout`**：对 Deployment 已支持 `status/history/undo/restart/pause/resume`（真实的 revision 历史，而不是占位提示）；DaemonSet 目前只支持 `rollout status`，其余子命令会明确提示"暂不支持"而不是假装执行。
-- **滚动更新的剩余简化之处**：`revisionHistoryLimit` 字段目前不生效，旧 ReplicaSet 会一直保留、不会被自动清理；`progressDeadlineSeconds` 只有部分模拟（超时会标记为 Failed，但不是精确复刻真实 Kubernetes 的全部判定条件）。
-- **`kubectl describe`**：对 Pod/Deployment/Service/Job/CronJob/DaemonSet/HorizontalPodAutoscaler/StatefulSet/Ingress 做了专门排版，其余资源类型用通用 YAML 展示代替。
-- **拖拽式设计器**：只支持"拖入创建资源 + 点击查看详情/删除 + 拖动调整位置"，不支持用连线建立资源关系、双击内联编辑、撤销重做，且暂不支持拖入 DaemonSet/HorizontalPodAutoscaler/StatefulSet/Ingress。
-- **`kubectl top` 的资源用量**：不是随机数，而是由"负载模拟"面板显式设置的可控指标（相对于容器 `resources.requests` 的百分比），和 HPA 扩缩容读取同一份数据；但仍然是用户手动设置的模拟值，不是真实采集的指标。
-- **HPA 是简化实现**：支持 Deployment 和 StatefulSet 作为 `scaleTargetRef`（DaemonSet 会被明确拒绝，因为它每个节点固定一个 Pod）、支持 Resource (CPU/内存)、Pods (RPS)、Object 和 External 类型指标；实现了 HPA 的自动轮询、容忍区间、扩缩容策略 (scaleUp/scaleDown policies) 和选择策略；教学简化：冷却时间和缩容稳定窗口被压缩到几秒到几十秒（真实 Kubernetes 默认是几分钟级别），且没有后台定时轮询——只在负载画像变化时才重新计算，避免"刷新页面/休眠后行为不可复现"。
+### 2. 3D 动态 Kubernetes 架构（`/#/cluster`）
+
+- 使用 **Three.js 代码生成 25 种可识别 3D 几何模型**（无外部 3D 模型资源依赖），完整覆盖：
+  - 控制平面：`API Server`、`etcd`、`Scheduler`、`Controller Manager`
+  - 节点与运行时：`Worker Node`、`Kubelet`、`kube-proxy`、`Container Runtime`
+  - 逻辑隔离与工作负载：`Namespace`、`Pod`、`Container`（`InstancedMesh` 优化）、`Deployment`、`ReplicaSet`、`StatefulSet`、`DaemonSet`、`Job`、`CronJob`、`HPA`
+  - 网络与配置存储：`Service`、`Endpoints`、`Ingress`、`ConfigMap`、`Secret`、`PV`、`PVC`
+- 明确区分 **4 类连接线与粒子流**：资源所有权（实线箭头）、逻辑选择/隔离（虚线）、API 控制面通信（青色脉冲）、模拟网络流量（流动粒子）；`Namespace` 严格呈现逻辑资源隔离，与物理 `Node` 包含关系解耦。
+- 支持旋转/缩放/拖动/全屏、分层显隐、爆炸视图、模型间距、透明度、组件搜索定位、摄像机自动巡游、25 组件双人语音巡讲、独立教学示例集群切换（不破坏当前实验数据），以及 **WebGL 不可用时自动降级为 2D 拓扑图**。
+- 完整保留原有 **2D 拓扑图** 与 **资源列表 + 详情面板** 视图。
+
+### 3. kubectl 交互终端升级（`/#/terminal`）
+
+- 保留完整 xterm.js 终端、命令历史与 Tab 自动补全。
+- 覆盖全部 **26 条 kubectl 命令**（22 条真实模拟执行 + 4 条诚实标注边界的未实现命令）的双人对话讲解、语法/参数/场景/架构变化/常见错误速查卡与**自动输入演示**。
+- 新增 **教学模式、跟练模式、独立练习模式、考试模式**，所有命令交由真实模拟器执行并校验。
+
+### 4. YAML 实验室升级（`/#/yaml-lab`）
+
+- 保留 Monaco Editor、实时中文校验、应用前 Diff 预览、Apply/Delete/导出功能。
+- 覆盖全部 **17 种 Kubernetes 资源模板 + 完整多文档清单**，实现**语音播放同步高亮编辑器对应行** + 联动 3D 模型。
+- 新增 **自动逐行讲解、YAML 填空练习、YAML 错误修复练习、从零编写 YAML 练习**。
+
+### 5. 请求追踪器升级（`/#/traces`）
+
+- 保留原有筛选器、模拟 HTTP 请求详情、步骤展开、重播与 JSON 导出。
+- 新增 **14 大核心场景**（Pod 创建调度、Deployment、Service 选择、Rolling Update、Rollback、HPA、Pod 自愈、Node 故障、PVC-PV 绑定、Job/CronJob、StatefulSet、DaemonSet、ImagePullBackOff、CrashLoopBackOff），支持一键真实触发、3D 运行流向联动、Alex & Ken 双人讲解，以及清晰的**真实 K8s 原理 vs 浏览器模拟器简化对照**。
+
+### 6. 课程中心与首页升级（`/#/courses`、`/#/`、`/#/progress`）
+
+- 完整保留全部 **32 节课程、28 个实验、20 个故障场景**。
+- 每节课程新增双人语音精讲、联动 3D 架构演示、可直接试跑的命令演示、关联 YAML/Trace/故障排查、多题型知识检查、已掌握标记与断点续学；支持 32 课连续播客模式。
+- 首页保留原有 Kubernetes 历史时间轴与 CNCF 82% 生态数据，新增继续上次学习、今日学习任务、6 大沉浸式入口、Alex & Ken 双人技术播客演播室、错题与薄弱点、自定义复习计划。
+
+---
+
+## 诚实透明的模拟边界说明
+
+为避免误导学习者，以下尚未实现或教学简化的能力在对应界面与讲解中均有明确标注，绝不伪造运行结果：
+
+- **未实现资源**：PodDisruptionBudget（PDB）、RBAC（Role / RoleBinding / ServiceAccount）、NetworkPolicy。
+- **未实现命令**：`kubectl exec`、`kubectl edit`（引导至 YAML 实验室）、`kubectl auth`、`kubectl diff`（引导至 YAML 实验室变更预览）。
+- **轻量版模拟**：
+  - `StatefulSet` 保留固定序号命名与同名自愈，不模拟 OrderedReady 顺序等待、`volumeClaimTemplates` 自动创建独立 PVC 与 Headless DNS 解析。
+  - `Ingress` 执行后端 Service 存在性静态校验与 3D/2D 拓扑展示，不运行真实 HTTP(S) 七层代理或 TLS 终止。
+  - `HPA` 与 `kubectl top` 由可控的 Metrics Simulator 驱动（非随机数，冷却窗口压缩到秒级便于教学观察）。
+  - 浏览器不运行真实容器进程、Linux iptables/IPVS 或多节点 Raft 共识。
+
+---
 
 ## 技术栈
 
 - React 19 + TypeScript（strict）+ Vite 8（Rolldown）
-- React Router 7（HashRouter，兼容 GitHub Pages 无服务器路由）
-- Zustand 5（状态管理，localStorage / IndexedDB 持久化）
-- Tailwind CSS 4（亮色/暗色主题）
-- Monaco Editor（YAML 编辑器，按需加载 yaml 语言以减小体积）
-- xterm.js（kubectl 终端模拟）
-- @xyflow/react（集群拓扑图）+ @dnd-kit/core（拖拽式设计器）+ framer-motion（动画）
-- Vitest 4 + React Testing Library（测试）
-- ESLint 10（flat config）+ typescript-eslint 8 + Prettier
+- Three.js（按需代码分割加载，`InstancedMesh` 优化，DPR 上限限制与完整资源释放）
+- React Router 7（`HashRouter`，兼容 GitHub Pages 无服务器静态部署，`base: './'`）
+- Zustand 5（`localStorage` + `IndexedDB` 持久化）
+- Tailwind CSS 4（深色 / 浅色主题切换）
+- Monaco Editor + xterm.js + @xyflow/react + @dnd-kit/core + framer-motion
+- Vitest 4 + React Testing Library + Playwright E2E + ESLint 10 + Prettier
 
-## 本地运行
+## 本地开发与验证
 
 ```bash
 npm install
-npm run dev        # 本地开发（默认 http://localhost:5173）
-npm run lint        # 代码检查
-npm run test        # 运行测试
-npm run build       # 生产构建（tsc + vite build，产物在 dist/）
-npm run preview     # 本地预览生产构建
-```
-
-## 目录结构
-
-```
-src/
-  kubernetes/        虚拟集群核心：api-server（虚拟 etcd/CRUD/校验）、
-                      controllers（Deployment/ReplicaSet/Endpoint/PVC/Node）、
-                      scheduler（简化调度器）、kubelet（Pod 状态机）
-  simulation/        领域事件总线、YAML 解析/校验/应用/差异逻辑
-  terminal/          kubectl 命令解析器、各子命令实现、输出格式化、自动补全
-  visualizer/        拓扑图构建、事件驱动动画
-  components/        可复用 UI 组件（终端、YAML 编辑器、拖拽设计器、拓扑图、课程图解等）
-  pages/              各页面（集群/终端/YAML 实验室/设计器/课程中心/实验任务/故障实验室/学习进度）
-  data/               课程、实验、故障场景的数据定义
-  stores/             Zustand store（主题、YAML 编辑器、学习进度等）
-  types/k8s/          精简版 Kubernetes 资源类型定义
+npm run dev            # 本地开发（默认 http://localhost:5173）
+npm run format:check   # Prettier 格式检查
+npm run lint           # ESLint 代码检查
+npm run test           # Vitest 单元测试与 100% 内容覆盖率审计
+npm run build          # TypeScript 校验 + 生产构建（dist/）
+npm run test:e2e       # Playwright 端到端测试（全页面验证）
 ```
 
 ## 部署到 GitHub Pages
 
-仓库里已经包含两个 workflow：`.github/workflows/ci.yml`（每次 push / PR 自动跑 lint + test + build，验证代码没问题）和 `.github/workflows/deploy.yml`（push 到 `main` 分支时自动构建并发布到 GitHub Pages）。首次使用需要：
+仓库已内置 `.github/workflows/ci.yml` 与 `.github/workflows/deploy.yml`：
 
-1. 在 GitHub 仓库的 Settings → Pages 里，把 Source 改成 "GitHub Actions"。
-2. push 到 `main` 分支后，等待 Actions 里的 `Deploy to GitHub Pages` 工作流跑完。
-3. 访问 `https://seki999.github.io/kubernetes-interactive-learning-lab/#/` 即可。
-
-`vite.config.ts` 里 `base` 使用相对路径 `'./'`，路由使用 `HashRouter`，因此无论部署在 GitHub Pages 的子路径下还是绑定到自定义域名根路径，都不需要额外修改配置。
-
-### 绑定自定义域名（可选）
-
-如果想用自己的域名（例如 `k8s-lab.example.com`）访问，而不是 `github.io` 子路径：
-
-1. 在你的域名 DNS 服务商里，给自定义域名添加一条 CNAME 记录，指向 `<你的 GitHub 用户名>.github.io`。
-2. 在仓库 Settings → Pages 的 "Custom domain" 里填入这个域名，保存后 GitHub 会自动在仓库根目录创建一个 `CNAME` 文件（内容就是这个域名），并帮你打开"强制 HTTPS"选项。
-3. 等 DNS 生效（通常几分钟到几小时）后，就可以直接用自定义域名访问。
-
-由于本项目不依赖任何后端接口、不做跨域请求，绑定自定义域名不需要额外的 CORS 或环境变量配置。
-
-## 免责声明
-
-本项目仅用于教学演示 Kubernetes 的核心概念和 kubectl 操作习惯，所有"集群"都是浏览器内存里的模拟数据，不具备真实 Kubernetes 集群的完整行为（尤其是上文列出的"简化或尚未实现"部分），请勿将这里学到的操作直接照搬到生产环境，也不要用它来验证真实集群的行为细节。
+1. 在 GitHub 仓库 Settings → Pages 中将 Source 设为 **GitHub Actions**。
+2. 合并到 `main` 分支后自动构建并部署到 `https://seki999.github.io/kubernetes-interactive-learning-lab/#/`。

@@ -1,12 +1,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-
-// 学习进度（对应需求文档第十三节"学习进度"）。
-//
-// 只保存"进度"本身（已完成课程/实验、得分、连续学习天数），不重复保存
-// 虚拟集群状态（那部分由 useEtcdStore 通过 IndexedDB 独立持久化）、
-// 终端历史（useTerminalHistoryStore）、主题和动画速度（各自的 store）——
-// 这里的职责很单一，符合第十七节"业务逻辑与 UI 分离"的要求。
+import type {
+  LastStudySession,
+  ReviewPlanItem,
+  WrongQuestionRecord,
+} from '@/teaching/types'
 
 export interface QuizResult {
   correct: number
@@ -15,6 +13,7 @@ export interface QuizResult {
 
 interface ProgressState {
   completedCourseIds: string[]
+  masteredCourseIds: string[]
   quizResults: Record<string, QuizResult>
   completedLabIds: string[]
   labScores: Record<string, number>
@@ -22,11 +21,31 @@ interface ProgressState {
   lastStudyDate: string | null
   streakDays: number
 
+  /** 2.0 沉浸式教学扩展：断点续学、错题记录、复习计划、脚本进度 */
+  lastSession: LastStudySession | null
+  scriptBookmarks: Record<string, number>
+  completedScriptIds: string[]
+  wrongQuestions: WrongQuestionRecord[]
+  reviewPlan: ReviewPlanItem[]
+  dailyTasksCompleted: Record<string, string[]>
+
   markCourseCompleted: (courseId: string) => void
+  toggleCourseMastered: (courseId: string) => void
   recordQuizResult: (courseId: string, result: QuizResult) => void
   markLabCompleted: (labId: string, score: number) => void
-  /** 每次打开课程或实验页面时调用一次，更新"今天学习了"这件事并维护连续天数。 */
   touchStudyDay: () => void
+
+  setLastSession: (session: LastStudySession) => void
+  saveScriptBookmark: (scriptId: string, stepIndex: number) => void
+  markScriptCompleted: (scriptId: string) => void
+  recordWrongQuestions: (records: WrongQuestionRecord[]) => void
+  markWrongQuestionReviewed: (id: string) => void
+  removeWrongQuestion: (id: string) => void
+  addReviewPlanItem: (item: Omit<ReviewPlanItem, 'id' | 'completed'>) => void
+  toggleReviewPlanItem: (id: string) => void
+  removeReviewPlanItem: (id: string) => void
+  completeDailyTask: (taskId: string) => void
+
   resetProgress: () => void
 }
 
@@ -41,11 +60,18 @@ function daysBetween(a: string, b: string): number {
 
 const initialState = {
   completedCourseIds: [] as string[],
+  masteredCourseIds: [] as string[],
   quizResults: {} as Record<string, QuizResult>,
   completedLabIds: [] as string[],
   labScores: {} as Record<string, number>,
   lastStudyDate: null as string | null,
   streakDays: 0,
+  lastSession: null as LastStudySession | null,
+  scriptBookmarks: {} as Record<string, number>,
+  completedScriptIds: [] as string[],
+  wrongQuestions: [] as WrongQuestionRecord[],
+  reviewPlan: [] as ReviewPlanItem[],
+  dailyTasksCompleted: {} as Record<string, string[]>,
 }
 
 export const useProgressStore = create<ProgressState>()(
@@ -59,6 +85,20 @@ export const useProgressStore = create<ProgressState>()(
             ? state
             : { completedCourseIds: [...state.completedCourseIds, courseId] }
         ),
+
+      toggleCourseMastered: (courseId) =>
+        set((state) => {
+          const exists = state.masteredCourseIds.includes(courseId)
+          return {
+            masteredCourseIds: exists
+              ? state.masteredCourseIds.filter((id) => id !== courseId)
+              : [...state.masteredCourseIds, courseId],
+            completedCourseIds:
+              !exists && !state.completedCourseIds.includes(courseId)
+                ? [...state.completedCourseIds, courseId]
+                : state.completedCourseIds,
+          }
+        }),
 
       recordQuizResult: (courseId, result) =>
         set((state) => ({
@@ -82,6 +122,84 @@ export const useProgressStore = create<ProgressState>()(
           const gap = state.lastStudyDate ? daysBetween(state.lastStudyDate, today) : null
           const nextStreak = gap === 1 ? state.streakDays + 1 : 1
           return { lastStudyDate: today, streakDays: nextStreak }
+        }),
+
+      setLastSession: (session) => set({ lastSession: session }),
+
+      saveScriptBookmark: (scriptId, stepIndex) =>
+        set((state) => ({
+          scriptBookmarks: { ...state.scriptBookmarks, [scriptId]: stepIndex },
+        })),
+
+      markScriptCompleted: (scriptId) =>
+        set((state) =>
+          state.completedScriptIds.includes(scriptId)
+            ? state
+            : { completedScriptIds: [...state.completedScriptIds, scriptId] }
+        ),
+
+      recordWrongQuestions: (records) =>
+        set((state) => {
+          if (records.length === 0) return state
+          const merged = [...state.wrongQuestions]
+          for (const rec of records) {
+            const idx = merged.findIndex((existing) => existing.id === rec.id)
+            if (idx >= 0) {
+              merged[idx] = rec
+            } else {
+              merged.unshift(rec)
+            }
+          }
+          return { wrongQuestions: merged.slice(0, 200) }
+        }),
+
+      markWrongQuestionReviewed: (id) =>
+        set((state) => ({
+          wrongQuestions: state.wrongQuestions.map((item) =>
+            item.id === id ? { ...item, reviewed: true } : item
+          ),
+        })),
+
+      removeWrongQuestion: (id) =>
+        set((state) => ({
+          wrongQuestions: state.wrongQuestions.filter((item) => item.id !== id),
+        })),
+
+      addReviewPlanItem: (item) =>
+        set((state) => ({
+          reviewPlan: [
+            {
+              ...item,
+              id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              completed: false,
+            },
+            ...state.reviewPlan,
+          ],
+        })),
+
+      toggleReviewPlanItem: (id) =>
+        set((state) => ({
+          reviewPlan: state.reviewPlan.map((item) =>
+            item.id === id ? { ...item, completed: !item.completed } : item
+          ),
+        })),
+
+      removeReviewPlanItem: (id) =>
+        set((state) => ({
+          reviewPlan: state.reviewPlan.filter((item) => item.id !== id),
+        })),
+
+      completeDailyTask: (taskId) =>
+        set((state) => {
+          const today = todayString()
+          const current = state.dailyTasksCompleted[today] ?? []
+          if (current.includes(taskId)) return state
+          return {
+            dailyTasksCompleted: {
+              ...state.dailyTasksCompleted,
+              [today]: [...current, taskId],
+            },
+          }
         }),
 
       resetProgress: () => set({ ...initialState }),
