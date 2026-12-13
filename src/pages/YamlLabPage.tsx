@@ -148,8 +148,8 @@ export function YamlLabPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">YAML 实验室 · 逐行双人精讲</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -295,28 +295,19 @@ export function YamlLabPage() {
         </div>
       )}
 
-      {/* Main Split: Monaco Editor + Right Inspector (Validation, Diff, Field Docs, Player, Mini 3D) */}
-      <div className="grid min-h-[520px] flex-1 gap-3 lg:grid-cols-[minmax(0,1.15fr)_25rem]">
-        <div className="flex min-h-[420px] flex-col gap-2">
-          <div className="min-h-[380px] flex-1 overflow-hidden rounded-md border border-slate-200 dark:border-slate-800">
+      {/* Top Split Workspace (~65%): Monaco Editor Left + Right Inspector (Player, Field Docs, Validation, Diff) */}
+      <div className="grid min-h-[220px] flex-1 gap-3 overflow-hidden lg:grid-cols-[minmax(0,1.15fr)_25rem]">
+        <div className="flex min-h-0 flex-col gap-2">
+          <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-slate-200 dark:border-slate-800">
             <MonacoYamlEditor
               value={content}
               onChange={setContent}
               highlightLines={effectiveHighlightLines}
             />
           </div>
-
-          {showMini3D && (
-            <Cluster3DView
-              compact
-              hidePlayer
-              externalHighlights={teachingComponents}
-              heightClassName="h-52"
-            />
-          )}
         </div>
 
-        <div className="flex flex-col gap-3 overflow-auto pr-1">
+        <div className="flex min-h-0 flex-col gap-3 overflow-auto pr-1">
           <TeachingPlayer
             script={activeScript}
             compact
@@ -459,6 +450,18 @@ export function YamlLabPage() {
           )}
         </div>
       </div>
+
+      {/* Bottom Full-Width 3D Architecture Dock (fills bottom 35% of viewport height, 100% width) */}
+      {showMini3D && (
+        <div className="h-[35%] min-h-[220px] w-full shrink-0">
+          <Cluster3DView
+            compact
+            hidePlayer
+            externalHighlights={teachingComponents}
+            heightClassName="h-full"
+          />
+        </div>
+      )}
     </div>
   )
 }

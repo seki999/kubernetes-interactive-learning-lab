@@ -244,8 +244,8 @@ export function TerminalPage() {
   const passedExamCount = Object.values(examResults).filter((r) => r.passed).length
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-2.5">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">kubectl 交互终端 · 沉浸式实战</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -291,7 +291,7 @@ export function TerminalPage() {
 
       {/* Command Pill Selector across all 26 kubectl commands */}
       {mode !== 'exam' && (
-        <div className="flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-2 text-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex shrink-0 flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-2 text-xs dark:border-slate-800 dark:bg-slate-900">
           {TERMINAL_COMMAND_GUIDES.map((guide) => (
             <button
               key={guide.subcommand}
@@ -316,10 +316,10 @@ export function TerminalPage() {
         </div>
       )}
 
-      {/* Main Split Workspace: Terminal Left + Teaching/Practice/3D Right */}
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="flex min-h-[420px] flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      {/* Top Split Workspace (~65%): Terminal Left + Teaching/Practice Inspector Right */}
+      <div className="grid min-h-[220px] flex-1 gap-3 overflow-hidden lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col gap-1.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-slate-700 dark:text-slate-200">
               实时 xterm.js 终端（支持 Tab 补全 / ↑↓ 历史 / Ctrl+C）
             </span>
@@ -334,7 +334,7 @@ export function TerminalPage() {
             )}
           </div>
 
-          <div className="min-h-[300px] flex-1">
+          <div className="min-h-0 flex-1">
             <KubectlTerminal
               ref={terminalRef}
               onCommandExecuted={handleCommandExecuted}
@@ -528,17 +528,20 @@ export function TerminalPage() {
               </button>
             </section>
           )}
-
-          {showMini3D && (
-            <Cluster3DView
-              compact
-              hidePlayer
-              externalHighlights={activeGuide.archImpactComponents}
-              heightClassName="h-56"
-            />
-          )}
         </div>
       </div>
+
+      {/* Bottom Full-Width 3D Architecture Dock (fills bottom 35% of viewport height, 100% width) */}
+      {showMini3D && (
+        <div className="h-[35%] min-h-[220px] w-full shrink-0">
+          <Cluster3DView
+            compact
+            hidePlayer
+            externalHighlights={activeGuide.archImpactComponents}
+            heightClassName="h-full"
+          />
+        </div>
+      )}
     </div>
   )
 }

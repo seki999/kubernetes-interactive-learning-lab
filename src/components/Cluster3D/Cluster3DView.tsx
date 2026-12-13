@@ -213,9 +213,11 @@ export function Cluster3DView({
     : undefined
 
   const showSideDrawer = !compact && (showGuidedPanel || Boolean(selectedNode))
-  const resolvedCanvasHeightClass = isFullscreen
-    ? 'flex-1 min-h-0'
-    : (heightClassName ?? (compact ? 'h-64' : 'h-[540px]'))
+  const fillContainer = !isFullscreen && heightClassName === 'h-full'
+  const resolvedCanvasHeightClass =
+    isFullscreen || fillContainer
+      ? 'flex-1 min-h-0'
+      : (heightClassName ?? (compact ? 'h-64' : 'h-[540px]'))
 
   return (
     <div
@@ -223,9 +225,55 @@ export function Cluster3DView({
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 flex h-screen w-screen flex-col gap-2 overflow-hidden bg-slate-100 p-3 text-slate-900 dark:bg-slate-950 dark:text-slate-100'
-          : 'flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60'
+          : `flex flex-col rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60 ${
+              compact ? 'gap-1.5 p-2' : 'gap-3 p-3'
+            } ${fillContainer ? 'h-full min-h-0 overflow-hidden' : ''}`
       }
     >
+      {/* Compact Slim HUD for embedded full-width 3D docks (Terminal / YAML / Traces / Courses) */}
+      {compact && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2">
+            <span className="rounded bg-sky-600 px-2 py-0.5 font-semibold text-white">
+              3D 动态集群实时联动
+            </span>
+            <span className="text-slate-500 dark:text-slate-400">
+              拖动旋转 · 滚轮缩放 · 点击组件查看详情
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowLabels((v) => !v)}
+              className={`rounded border px-2 py-0.5 ${
+                showLabels
+                  ? 'border-slate-300 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800'
+                  : 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200'
+              }`}
+            >
+              {showLabels ? '仅显高亮标签' : '显示全部标签'}
+            </button>
+            <button
+              type="button"
+              onClick={handleResetCamera}
+              className="rounded border border-slate-300 bg-white px-2 py-0.5 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+            >
+              重置视角
+            </button>
+            <button
+              type="button"
+              onClick={handleFullscreen}
+              className={`rounded border px-2 py-0.5 font-medium ${
+                isFullscreen
+                  ? 'border-rose-500 bg-rose-600 text-white hover:bg-rose-700'
+                  : 'border-slate-300 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800'
+              }`}
+            >
+              {isFullscreen ? '退出全屏' : '全屏'}
+            </button>
+          </div>
+        </div>
+      )}
       {/* Top HUD Controls */}
       {!compact && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
@@ -406,7 +454,7 @@ export function Cluster3DView({
       {/* Main 3D Stage + Optional Detail/Teaching Panel */}
       <div
         className={
-          isFullscreen
+          isFullscreen || fillContainer
             ? 'flex min-h-0 flex-1 gap-3 overflow-hidden'
             : `grid gap-3 ${
                 showSideDrawer ? 'lg:grid-cols-[minmax(0,1fr)_24.5rem]' : 'grid-cols-1'
@@ -415,7 +463,7 @@ export function Cluster3DView({
       >
         <div
           className={
-            isFullscreen
+            isFullscreen || fillContainer
               ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-1.5'
               : 'flex flex-col gap-2'
           }
