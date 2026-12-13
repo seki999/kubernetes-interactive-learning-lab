@@ -1,6 +1,12 @@
 export * from './types'
 export * from './teachingEventBus'
-export { DialogueEngine, dialogueEngine } from './engines/DialogueEngine'
+export {
+  DialogueEngine,
+  dialogueEngine,
+  buildFourLinePodcastRounds,
+  formatFourLinePodcastScript,
+  type PodcastFourLineRound,
+} from './engines/DialogueEngine'
 export {
   SpeechEngine,
   speechEngine,

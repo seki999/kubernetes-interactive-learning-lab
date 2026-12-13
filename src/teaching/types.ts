@@ -14,23 +14,23 @@ export interface SpeakerProfile {
 }
 
 export const SPEAKERS: Record<SpeakerId, SpeakerProfile> = {
-  alex: {
-    id: 'alex',
-    name: 'Alex',
-    titleZh: '资深 Kubernetes 云架构师',
-    titleEn: 'Senior Kubernetes Cloud Architect',
-    avatarColor: '#0284c7',
-    defaultPitch: 0.95,
-    defaultRateOffset: 0,
-  },
   ken: {
     id: 'ken',
     name: 'Ken',
-    titleZh: '软件工程师 · K8s 进阶学习者',
-    titleEn: 'Software Engineer · K8s Learner',
+    titleZh: '好奇主持人（Speaker 1 / 3）',
+    titleEn: 'Curious Host (Speaker 1 / 3)',
     avatarColor: '#7c3aed',
     defaultPitch: 1.08,
     defaultRateOffset: 0.04,
+  },
+  alex: {
+    id: 'alex',
+    name: 'Alex',
+    titleZh: '风趣云原生专家（Speaker 2 / 4）',
+    titleEn: 'Witty Cloud-Native Expert (Speaker 2 / 4)',
+    avatarColor: '#0284c7',
+    defaultPitch: 0.95,
+    defaultRateOffset: 0,
   },
 }
 

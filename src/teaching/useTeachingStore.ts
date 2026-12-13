@@ -110,7 +110,7 @@ export const useTeachingStore = create<TeachingStoreState>()(
         autoPlay: true,
         rate: 1,
         language: 'zh',
-        subtitleMode: 'bilingual',
+        subtitleMode: 'zh',
         alexVoiceURI: '',
         kenVoiceURI: '',
         availableVoices: speechEngine.getAvailableVoices(),
@@ -219,7 +219,7 @@ export const useTeachingStore = create<TeachingStoreState>()(
       }
     },
     {
-      name: 'k8s-lab-teaching-prefs',
+      name: 'k8s-lab-teaching-prefs-v2',
       partialize: (state) => ({
         autoPlay: state.autoPlay,
         rate: state.rate,

@@ -21,18 +21,26 @@ export interface ClusterComponentGuideSpec {
   cameraTarget: CameraTarget
   animationType: TeachingAnimationType
   command: string
-  scenarioZh: string
-  scenarioEn: string
-  questionZh: string
-  questionEn: string
-  principleZh: string
-  principleEn: string
-  demoZh: string
-  demoEn: string
-  followupZh: string
-  followupEn: string
-  deepDiveZh: string
-  deepDiveEn: string
+  /** Round 1: Hook / real-life analogy + mechanism + analogy boundary */
+  r1HostZh: string
+  r1ExpertZh: string
+  r1HostEn: string
+  r1ExpertEn: string
+  /** Round 2: How it actually runs in 3D / workflow */
+  r2HostZh: string
+  r2ExpertZh: string
+  r2HostEn: string
+  r2ExpertEn: string
+  /** Round 3: Edge cases, failure modes, and common pitfalls */
+  r3HostZh: string
+  r3ExpertZh: string
+  r3HostEn: string
+  r3ExpertEn: string
+  /** Round 4: Hands-on practice & crisp takeaway */
+  r4HostZh: string
+  r4ExpertZh: string
+  r4HostEn: string
+  r4ExpertEn: string
   practicePromptZh: string
   practicePromptEn: string
   summaryZh: string
@@ -53,29 +61,35 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [0, 14, 16], lookAt: [0, 9.5, -2] },
     animationType: 'api-sync',
     command: 'kubectl cluster-info',
-    scenarioZh:
-      '在生产集群里，不论你是敲 kubectl、提交 CI/CD YAML，还是集群内部组件同步状态，第一站全都汇聚到 API Server。',
-    scenarioEn:
-      'In production, whether you run kubectl, submit CI/CD manifests, or let internal controllers sync state, every request lands at the API Server first.',
-    questionZh:
-      'Alex，为什么不能让 Scheduler 或 Kubelet 直接读写 etcd 呢？全部经过 API Server 不会成为瓶颈吗？',
-    questionEn:
-      'Alex, why not let the Scheduler or Kubelet read and write etcd directly? Does routing everything through the API Server become a bottleneck?',
-    principleZh:
-      'API Server 是唯一被允许直接访问 etcd 的组件，它统一负责认证、鉴权、准入控制（Admission）和 Schema 校验，并把变更以 Watch 事件流推送给所有订阅者。它本身是无状态的，可以水平扩展多副本。',
-    principleEn:
-      'The API Server is the sole gatekeeper to etcd. It centralizes authentication, authorization, admission control, and schema validation, then fans out Watch events. Because it is stateless, you scale it horizontally.',
-    demoZh:
-      '看 3D 控制平面中央发光的蓝色正八面体：API Server 接收请求后，立即向 etcd 写入，再通过青色 API 脉冲把 Watch 事件广播给 Scheduler 和 Controller Manager。',
-    demoEn:
-      'Watch the glowing blue octahedron in the control plane: after receiving a request, API Server writes to etcd and broadcasts cyan Watch pulses to Scheduler and Controller Manager.',
-    followupZh: '那乐观锁和 resourceVersion 也是 API Server 负责协调的吗？',
-    followupEn:
-      'Does the API Server also coordinate optimistic concurrency and resourceVersion?',
-    deepDiveZh:
-      '没错！每个对象都带 resourceVersion，并发修改时 API Server 会校验版本冲突并返回 409 Conflict，避免控制器互相覆盖。常见误区是把 API Server 当作普通业务网关暴露公网而缺少鉴权保护。',
-    deepDiveEn:
-      'Exactly. Every object carries a resourceVersion so concurrent updates detect conflicts with 409 Conflict instead of clobbering each other. A common mistake is exposing the API Server publicly without strict auth.',
+    r1HostZh:
+      '等一下，为什么集群里不管是 kubectl、Scheduler 还是 Kubelet，全都要排着队找 API Server，它不会累垮吗？',
+    r1ExpertZh:
+      '把它想象成大医院的唯一总挂号台：所有人都必须先过挂号台核对身份和病历，绝不许直接冲进档案室乱改数据。但跟真挂号台不同，kube-apiserver 是无状态的，忙不过来直接多开几个副本横向扩容，而且它把认证、鉴权、准入控制（Admission）和 Schema 校验全收口在一处。',
+    r1HostEn:
+      'Wait a second—why do kubectl, the Scheduler, and Kubelet all line up at the API Server? Doesn’t that bottleneck everything?',
+    r1ExpertEn:
+      'Picture the sole reception desk at a major hospital: everyone checks in there instead of storming the records room. Unlike a human desk, though, kube-apiserver is stateless, so you scale it horizontally while keeping auth, admission control, and schema validation in one place.',
+    r2HostZh: '那我敲一条命令发给它之后，3D 架构里这一圈光环到底是怎么动起来的？',
+    r2ExpertZh:
+      '你看顶部发光的蓝色正八面体：它先校验请求并把对象写进唯一的档案室 etcd，接着立刻通过 Watch 机制向 Scheduler 和 Controller Manager 广播变更事件，大家全靠订阅它的事件流协同干活。',
+    r2HostEn:
+      'So once my command hits it, what actually lights up in this 3D control plane?',
+    r2ExpertEn:
+      'Watch that glowing blue octahedron at the top: it validates your request, writes to etcd, and pushes Watch events out to Scheduler and Controller Manager so every component reacts in sync.',
+    r3HostZh:
+      '抬个杠，要是两个控制器同一毫秒改同一个对象，API Server 怎么防止数据被写串？',
+    r3ExpertZh:
+      '好问题！每个对象都带一个 resourceVersion 乐观锁版本号。后提交的请求只要版本号对不上，API Server 直接甩回一个 409 Conflict 让你重试，绝不默默覆盖。另外顺嘴吐槽一句，千万别把 API Server 直接裸奔暴露在公网还不加鉴权。',
+    r3HostEn:
+      'Fair enough, but what if two controllers update the exact same object in the same millisecond?',
+    r3ExpertEn:
+      'Good catch! Every object carries an optimistic-concurrency resourceVersion. If yours is stale, API Server rejects it with 409 Conflict instead of silently overwriting data—and please, never expose it publicly without strict auth.',
+    r4HostZh: '听明白了，我现在怎么亲自验证一下这个总入口正在工作？',
+    r4ExpertZh:
+      '在终端跑一条 kubectl cluster-info 或 kubectl api-resources 就能看到控制平面入口响应。记住一句话：API Server 是整个集群的唯一无状态枢纽，负责校验、持久化把关与 Watch 广播。',
+    r4HostEn: 'Got it—how can I verify this front desk is alive right now?',
+    r4ExpertEn:
+      'Run kubectl cluster-info or kubectl api-resources to probe the control-plane entry. Big takeaway: API Server is the stateless hub handling validation, etcd gating, and Watch fan-out.',
     practicePromptZh:
       '在终端执行 kubectl cluster-info 或 kubectl api-resources，验证模拟 API Server 响应。',
     practicePromptEn:
@@ -100,29 +114,36 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-6, 13, 14], lookAt: [-5, 9.5, -2] },
     animationType: 'api-sync',
     command: 'kubectl get all -A',
-    scenarioZh:
-      '凌晨机房重启了控制平面节点，集群恢复后所有 Deployment、Service 和 Secret 依然完好无损，背后的功臣就是 etcd。',
-    scenarioEn:
-      'After a control-plane reboot at 2 AM, every Deployment, Service, and Secret is still intact thanks to etcd.',
-    questionZh:
-      'Ken 在想，etcd 里存的到底是容器镜像和日志，还是只存集群的配置与状态元数据？',
-    questionEn:
-      'Wait—does etcd store container images and logs, or only cluster configuration and state metadata?',
-    principleZh:
-      'etcd 只保存集群的期望状态（Spec）和最新观测状态（Status）等小型元数据，基于 Raft 共识算法保证强一致性，绝不存放业务大文件或容器日志。',
-    principleEn:
-      'etcd only stores compact metadata—desired specs and observed statuses—using Raft consensus for strong consistency, never container images or application logs.',
-    demoZh:
-      '看左侧的青绿色三层六棱柱：它只和 API Server 通过高频双向连线通信，所有资源增删改都在这里落盘生成新版本。',
-    demoEn:
-      'Look at the teal stacked hexagonal tower on the left: it only talks to the API Server, persisting every create, update, and delete with monotonic revisions.',
-    followupZh: '难怪集群里大家总提醒不要往 ConfigMap 或 Secret 塞几兆的大文件！',
-    followupEn:
-      'That explains why teams warn against stuffing multi-megabyte files into ConfigMaps or Secrets!',
-    deepDiveZh:
-      '正是如此，etcd 默认单个对象限制约 1.5MB，频繁大对象写入会导致 Raft 心跳延迟甚至选举抖动。生产环境必须定期做 etcd snapshot 备份，并部署奇数个（3 或 5）节点。',
-    deepDiveEn:
-      'Right—etcd defaults to roughly 1.5MB per object. Large frequent writes can stall Raft heartbeats. Always deploy an odd number of etcd members (3 or 5) with scheduled snapshots.',
+    r1HostZh:
+      '凌晨机房重启后，我的 Deployment 和 Service 竟然全都在，etcd 里到底存了什么宝贝？',
+    r1ExpertZh:
+      '把 etcd 想象成银行的防弹保险库账本，但账本里只记“谁名下有几套房、现在什么状态”，绝不把房子和家具塞进去。真正运行中，etcd 基于 Raft 共识算法只存集群的 Spec 期望状态和 Status 观测状态，不存容器镜像和业务日志。',
+    r1HostEn:
+      'After a 2 AM reboot, all my Deployments and Services came right back—what on earth does etcd store?',
+    r1ExpertEn:
+      'Think of etcd as a vault ledger: it records who owns what and its current state, not the furniture itself. Using Raft consensus, etcd stores compact Spec and Status metadata—never container images or app logs.',
+    r2HostZh:
+      '我看 3D 图里那座青绿色的三层六棱柱，为什么它只和 API Server 连着线，不搭理别人？',
+    r2ExpertZh:
+      '这叫单一守门人设计。所有读写必须经由 API Server 落盘到 etcd，并生成递增修订号，这样权限、校验和 Watch 通知才不会绕过规则。',
+    r2HostEn:
+      'In 3D, that teal stacked hexagonal tower only connects to the API Server—why ignore everyone else?',
+    r2ExpertEn:
+      'Strict gatekeeping! Routing every write through API Server into etcd ensures monotonic revisions, validation, and Watch notifications are never bypassed.',
+    r3HostZh: '难怪同事总警告我别往 ConfigMap 里塞几兆的大文件，怕的就是把 etcd 撑爆？',
+    r3ExpertZh:
+      '你猜对了！etcd 默认单个对象上限大约 1.5MB，老往里塞大文件会拖慢 Raft 心跳甚至引发选主抖动。生产环境一定要部署奇数个（3 或 5）etcd 节点，并且老老实实定时做 snapshot 备份。',
+    r3HostEn:
+      'So that’s why my teammate yelled at me for stuffing multi-megabyte files into a ConfigMap?',
+    r3ExpertEn:
+      'You bet! etcd caps objects around 1.5MB, and heavy writes stall Raft heartbeats and elections. Always run an odd number of members—3 or 5—and schedule regular snapshots.',
+    r4HostZh: '在我们这个浏览器实验室里，etcd 也是真实跑 Raft 吗？怎么看里面存了啥？',
+    r4ExpertZh:
+      '诚实交代：这里用 Zustand 配合浏览器 IndexedDB 模拟持久化，不跑多节点 Raft。你可以敲 kubectl get all -A 一眼看清虚拟 etcd 里保存的全部核心对象。',
+    r4HostEn:
+      'Wait—is this browser lab running a real Raft cluster, and how do I inspect what’s inside?',
+    r4ExpertEn:
+      'Full transparency: we emulate etcd persistence with Zustand and IndexedDB, not live multi-node Raft. Run kubectl get all -A to inspect every object currently stored.',
     practicePromptZh:
       '在终端执行 kubectl get all -A 查看当前虚拟 etcd 中保存的全部核心对象。',
     practicePromptEn:
@@ -147,28 +168,35 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [5, 13, 14], lookAt: [5, 9.5, -2] },
     animationType: 'schedule',
     command: 'kubectl get pods -o wide',
-    scenarioZh:
-      '当你创建一个新 Pod，它一开始并没有决定跑在哪台机器上，而是停在 Pending 状态等待调度器“指派工位”。',
-    scenarioEn:
-      'When a new Pod is created, it starts Pending with no host assigned until kube-scheduler picks a Node for it.',
-    questionZh: '调度器是直接 SSH 登录节点把容器启动起来吗？',
-    questionEn:
-      'Does the Scheduler SSH into the chosen Node and start the container itself?',
-    principleZh:
-      '不是！调度器只做“决策”不做“启动”。它先经过预选（Filtering，过滤掉资源不足、有未容忍污点或不满足 nodeSelector 的节点），再经过优选（Scoring）打分，最后把 spec.nodeName 写回 API Server 完成绑定。',
-    principleEn:
-      'No! The Scheduler only decides, never starts containers. It runs Filtering (resources, taints, nodeSelector) then Scoring, and binds the Pod by writing spec.nodeName back to the API Server.',
-    demoZh:
-      '观察右侧琥珀色调度罗盘：当新 Pod 诞生时，调度弧线从控制平面指向最优 Worker Node，随后节点上的 Kubelet 才接手拉镜像。',
-    demoEn:
-      'Watch the amber scheduling prism: when a Pod appears, a scheduling arc connects to the best Worker Node, after which that node Kubelet pulls the image.',
-    followupZh: '如果所有节点的 CPU 或内存都不够，或者节点都被打上了 NoSchedule 污点呢？',
-    followupEn:
-      'What if no Node has enough CPU/memory or every Node has an untolerated NoSchedule taint?',
-    deepDiveZh:
-      'Pod 会一直卡在 Pending，并在 Events 里记录 FailedScheduling 原因。排障第一步永远是 kubectl describe pod 看 Events，而不是盲目重启集群。',
-    deepDiveEn:
-      'The Pod stays Pending with a FailedScheduling event. Always run kubectl describe pod first to read the exact scheduling predicate failure.',
+    r1HostZh:
+      '新 Pod 刚创建时停在 Pending，难道 Scheduler 会亲自 SSH 登录某台机器把容器拉起来？',
+    r1ExpertZh:
+      '哈哈，它可没那么勤快！Scheduler 更像机场的机位调度员：只负责决定“这架飞机停 3 号登机口”，绝不亲自开牵引车。它先过滤（Filtering）淘汰 CPU/内存不够、带未容忍污点或不满足 nodeSelector 的节点，再打分（Scoring）挑最优机器，最后把 spec.nodeName 写回 API Server 就收工。',
+    r1HostEn:
+      'When a new Pod sits in Pending, does the Scheduler SSH into a Node and launch the container itself?',
+    r1ExpertEn:
+      'Not a chance! Think of an airport gate dispatcher: it assigns the gate without driving the tow truck. kube-scheduler filters out nodes lacking CPU/memory or matching taints/nodeSelector, scores the rest, and writes spec.nodeName back to API Server.',
+    r2HostZh: '所以真正去拉镜像启动容器的，其实是后面接棒的 Kubelet？',
+    r2ExpertZh:
+      '没错！你看 3D 场景里那个琥珀色罗盘：调度弧线从控制平面精准指向选中的 Worker Node，完成绑定后，那台节点上的 Kubelet 才接力干活。',
+    r2HostEn:
+      'So Kubelet is the one that picks up the baton and actually pulls the image?',
+    r2ExpertEn:
+      'Exactly! Watch the amber compass in 3D: once that scheduling arc binds a Pod to a Worker Node, that node’s Kubelet takes over.',
+    r3HostZh: '要是所有机器资源都不够，或者全被打上了 NoSchedule 污点呢？它会硬塞吗？',
+    r3ExpertZh:
+      '绝对不硬塞。Pod 会老老实实卡在 Pending，并在 Events 里写明 FailedScheduling 原因。记住排障铁律：看到 Pending 先跑 kubectl describe pod 看 Events，别一上来就瞎重启集群。',
+    r3HostEn:
+      'What if every Node is out of capacity or tainted NoSchedule—does it force the Pod in anyway?',
+    r3ExpertEn:
+      'Never. The Pod stays Pending with a FailedScheduling event. Golden rule: always run kubectl describe pod first to read the exact predicate failure instead of blindly restarting things.',
+    r4HostZh: '怎么一眼看出我当前这批 Pod 都被 Scheduler 分到哪台节点上了？',
+    r4ExpertZh:
+      '执行 kubectl get pods -o wide，直接盯住 NODE 那一列！本模拟器还内置了调度决策解释面板，能把过滤淘汰和打分细节全亮给你看。',
+    r4HostEn:
+      'How can I quickly see which Node the Scheduler picked for each of my Pods?',
+    r4ExpertEn:
+      'Run kubectl get pods -o wide and check the NODE column! Our simulator also includes a Scheduler Decision Explainer showing exact filtering and scoring steps.',
     practicePromptZh:
       '运行 kubectl get pods -o wide，观察每个 Pod 被 Scheduler 绑定到的 NODE 列。',
     practicePromptEn:
@@ -192,28 +220,36 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [10, 13, 14], lookAt: [10, 9.5, -2] },
     animationType: 'self-heal',
     command: 'kubectl get deployments,replicasets',
-    scenarioZh:
-      '你不小心删掉了一个线上 Pod，但两秒后一个新的 Pod 自动顶了上来。这个“永不疲倦的巡检员”就是 Controller Manager。',
-    scenarioEn:
-      'You accidentally delete a production Pod, yet two seconds later a replacement spins up automatically—that tireless watchdog is Controller Manager.',
-    questionZh: '它内部是不是运行了很多个不同的控制器，怎么保证它们不会打架？',
-    questionEn:
-      'Does it run dozens of controllers inside? How do they avoid stepping on each other?',
-    principleZh:
-      '它把 Deployment、ReplicaSet、Node、Endpoint、Job、PVC 等数十个控制循环打包运行。每个控制器都遵循“观察当前状态 → 对比期望状态 → 调谐差异”的 Reconcile 闭环，通过 ownerReferences 和标签明确分工。',
-    principleEn:
-      'It bundles control loops—Deployment, ReplicaSet, Node, Endpoint, Job, PVC—each running a watch-diff-reconcile loop cleanly scoped by ownerReferences and label selectors.',
-    demoZh:
-      '看控制平面最右侧旋转的靛蓝双环：它代表 Kubernetes 永不停歇的 Reconcile 调谐循环，持续把实际状态拉向期望状态。',
-    demoEn:
-      'Look at the spinning indigo torus-knot on the right: it symbolizes the continuous Reconcile loop driving actual state toward desired state.',
-    followupZh: '所以说 Kubernetes 的“声明式 API”本质上是靠控制器循环兜底的！',
-    followupEn:
-      'So Kubernetes declarative API is really powered under the hood by these reconciliation loops!',
-    deepDiveZh:
-      '一针见血！命令式脚本执行一次就结束了，而控制器水平触发（Level-triggered）地不断核对状态，即使错过中间某条事件，下一轮对账仍能收敛到正确结果。',
-    deepDiveEn:
-      'Spot on. Imperative scripts run once and forget, whereas level-triggered controllers reconcile current vs desired state so missed intermediate events still converge.',
+    r1HostZh:
+      '我手滑删了一个线上 Pod，两秒后又凭空冒出一个新的，是哪个“幕后大佬”在兜底？',
+    r1ExpertZh:
+      '就是 Controller Manager！把它想成房间里的恒温空调：你设定 24 度（期望状态），它不断测室温（当前状态），偏了就立刻制冷或制热。它内部打包了 Deployment、ReplicaSet、Node、Endpoint、PVC 等几十个控制循环，靠 Reconcile 闭环持续纠偏；不过和空调不同，每个控制器靠 ownerReferences 和标签选择器划清领地，互不踩脚。',
+    r1HostEn:
+      'I accidentally deleted a production Pod and a fresh one popped up two seconds later—who’s pulling the strings?',
+    r1ExpertEn:
+      'That’s Controller Manager! Picture a thermostat: you set 24 degrees (desired state) and it continuously corrects drift. It bundles loops like Deployment, ReplicaSet, Node, Endpoint, and PVC controllers—each scoped cleanly by ownerReferences and label selectors so they don’t clash.',
+    r2HostZh: '难怪 3D 控制平面最右边那个靛蓝双环一直在转，它就是“永不停歇的对账循环”？',
+    r2ExpertZh:
+      '一针见血！Kubernetes 采用的是水平触发（Level-triggered）对账，而不是只执行一次的命令脚本。就算中间漏掉某条通知，下一轮巡检核对实际状态与期望状态，依然能稳稳收敛。',
+    r2HostEn:
+      'So that spinning indigo torus-knot on the right symbolizes the never-ending reconciliation loop?',
+    r2ExpertEn:
+      'Spot on! Because Kubernetes controllers are level-triggered rather than fire-and-forget scripts, even if a transient event is missed, the next reconciliation pass converges right back to desired state.',
+    r3HostZh:
+      '那如果我同时手改 ReplicaSet 副本数又保留 Deployment 配置，两个控制器会打架吗？',
+    r3ExpertZh:
+      '会的，而且 Deployment 一定会赢！你刚把 ReplicaSet 改小，Deployment Controller 下一秒就按自己的 spec.replicas 给你拉回来。所以永远修改最顶层的声明对象，别绕过老大改小弟。',
+    r3HostEn:
+      'Wait—if I manually edit a ReplicaSet’s replicas while its Deployment says otherwise, do they fight?',
+    r3ExpertEn:
+      'Oh yeah, and the Deployment wins every time! It immediately reconciles the ReplicaSet right back. Always update the top-level declarative object instead of fighting its child controller.',
+    r4HostZh: '我想看看这些控制器此刻把副本数对齐得怎么样，敲哪条命令？',
+    r4ExpertZh:
+      '跑 kubectl get deployments,replicasets，对比 DESIRED、CURRENT 和 READY 列，一眼看穿控制器调谐结果。',
+    r4HostEn:
+      'Which command lets me check how well those controllers have aligned replicas right now?',
+    r4ExpertEn:
+      'Run kubectl get deployments,replicasets and compare DESIRED, CURRENT, and READY columns.',
     practicePromptZh:
       '执行 kubectl get deployments,replicasets 观察控制器的副本对齐结果。',
     practicePromptEn:
@@ -234,28 +270,34 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [0, 7, 18], lookAt: [0, 1.5, 2] },
     animationType: 'focus',
     command: 'kubectl get nodes -o wide',
-    scenarioZh:
-      '不论是在云端虚拟机还是自建物理机房，真正提供 CPU、内存并运行业务容器的机器就是 Worker Node。',
-    scenarioEn:
-      'Whether a cloud VM or bare-metal server, the Worker Node provides CPU, memory, and runtime capacity to execute application containers.',
-    questionZh: '如果一台 Worker Node 突然断电或者被标记为 cordon，上面的 Pod 会怎样？',
-    questionEn:
-      'What happens to running Pods if a Worker Node loses power or gets cordoned?',
-    principleZh:
-      'cordon 只把节点设为不可调度（SchedulingDisabled），不会驱逐已有 Pod；而 drain 或节点失联变为 NotReady 后，Node Controller 会驱逐受控制器管理的 Pod 并在健康节点上重建。',
-    principleEn:
-      'Cordon marks a Node unschedulable without evicting running Pods, whereas drain or a NotReady failure triggers eviction and rescheduling of controller-managed Pods onto healthy Nodes.',
-    demoZh:
-      '看 3D 场景中部的蓝色平台底座：每台 Node 上清晰挂载了 Kubelet、kube-proxy 和 Container Runtime 三个节点代理，并承载调度到该节点的 Pod。',
-    demoEn:
-      'Inspect the blue compute platforms in the middle layer: each Worker Node hosts Kubelet, kube-proxy, and Container Runtime alongside the Pods scheduled onto it.',
-    followupZh: '那单个没有 Deployment 保护的孤立 Pod，在节点挂掉后会被自动迁走吗？',
-    followupEn:
-      'Will a standalone naked Pod without a Deployment automatically migrate if its Node fails?',
-    deepDiveZh:
-      '不会！孤立 Pod 死了就彻底没了。这也是生产环境严禁直接裸跑单 Pod，必须使用 Deployment / StatefulSet / DaemonSet 的根本原因。',
-    deepDiveEn:
-      'No! A naked Pod is gone for good when its Node dies. That is why production workloads always use Deployment, StatefulSet, or DaemonSet.',
+    r1HostZh: '控制平面光负责发号施令，那真正出 CPU、出内存跑业务容器的苦力是谁？',
+    r1ExpertZh:
+      '当然是 Worker Node！控制平面像总部大脑，Worker Node 就是一线工厂车间。每台车间底座上标配三位常驻员工：管容器启停的 Kubelet、管网络转发的 kube-proxy，以及真正跑容器进程的 Container Runtime。',
+    r1HostEn:
+      'If the Control Plane just gives orders, who supplies the actual CPU and RAM to run our apps?',
+    r1ExpertEn:
+      'The Worker Nodes! If the Control Plane is HQ, Worker Nodes are the factory floor. Each Node runs three local essentials: Kubelet, kube-proxy, and the Container Runtime.',
+    r2HostZh: '如果我要给一台节点升级内核，cordon 和 drain 经常被搞混，到底差在哪？',
+    r2ExpertZh:
+      'cordon 像在车间门口挂“暂停接新单”牌子（Ready,SchedulingDisabled），正在干活的 Pod 不会被赶走；drain 则是既挂牌子，又把现有受控 Pod 优雅疏散到其他健康节点。',
+    r2HostEn:
+      'People constantly mix up cordon and drain before node maintenance—what’s the actual difference?',
+    r2ExpertEn:
+      'Cordon hangs a "no new orders" sign (SchedulingDisabled) while leaving running Pods alone. Drain hangs that sign AND gracefully evicts managed Pods onto healthy Nodes.',
+    r3HostZh:
+      '等一下，要是这台节点直接断电宕机，上面跑着的裸 Pod 会被自动搬去别的节点吗？',
+    r3ExpertZh:
+      '不会！没有 Deployment 或 StatefulSet 撑腰的孤立 Pod，节点一挂它就彻底凉了。这也是生产环境严禁直接裸跑单 Pod 的核心原因。',
+    r3HostEn:
+      'Wait—if a Node suddenly loses power, do standalone naked Pods automatically migrate elsewhere?',
+    r3ExpertEn:
+      'Nope! Without a Deployment or StatefulSet watching over it, a naked Pod dies with the Node. That’s why production workloads always sit behind controllers.',
+    r4HostZh: '来检查一下我们当前虚拟集群里有几台工作节点、状态健康吗？',
+    r4ExpertZh:
+      '执行 kubectl get nodes -o wide，能看到每台 Node 的 Ready 状态、可调度标志以及版本信息。',
+    r4HostEn: 'Let’s check how many Worker Nodes we have and whether they’re healthy.',
+    r4ExpertEn:
+      'Run kubectl get nodes -o wide to inspect Ready conditions and scheduling status across every Node.',
     practicePromptZh:
       '执行 kubectl get nodes -o wide 查看当前虚拟集群所有 Node 的健康状态与容量。',
     practicePromptEn:
@@ -276,28 +318,33 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-4, 5, 13], lookAt: [-4, 1.8, 3] },
     animationType: 'api-sync',
     command: 'kubectl describe node node-1',
-    scenarioZh:
-      'Scheduler 把 Pod 绑定到 node-1 之后，是谁监听到这个绑定并真正让容器跑起来的？答案就是每台节点上的 Kubelet。',
-    scenarioEn:
-      'Once the Scheduler binds a Pod to node-1, Kubelet is the node-local agent that notices the assignment and brings the containers up.',
-    questionZh: 'Kubelet 是直接自己跑容器，还是通过接口调用底层容器运行时？',
-    questionEn:
-      'Does Kubelet run containers itself, or delegate via an interface to a Container Runtime?',
-    principleZh:
-      'Kubelet 通过标准的 CRI（Container Runtime Interface）通知 containerd 等运行时拉取镜像、创建沙箱和启动容器，并定期执行 Liveness/Readiness 探针、向 API Server 上报 Pod 和节点心跳状态。',
-    principleEn:
-      'Kubelet calls the Container Runtime over CRI to pull images and start containers, runs Liveness/Readiness probes, and reports Pod and Node status back to the API Server.',
-    demoZh:
-      '看每个 Worker Node 前左角的天蓝方块：它通过青色 API 通信线与顶部 API Server 保持心跳同步，并向下驱动本机的 Container Runtime。',
-    demoEn:
-      'See the sky-blue agent cube on each Worker Node: it maintains cyan API heartbeats with the API Server and drives the local Container Runtime.',
-    followupZh:
-      'ImagePullBackOff 和 CrashLoopBackOff 这类容器级错误也是 Kubelet 上报的吗？',
-    followupEn: 'Are ImagePullBackOff and CrashLoopBackOff reported by Kubelet too?',
-    deepDiveZh:
-      '对！拉镜像失败会触发指数退避的 ImagePullBackOff，容器启动后反复退出会进入 CrashLoopBackOff。这些详细状态都由 Kubelet 写入 Pod.status.containerStatuses。',
-    deepDiveEn:
-      'Yes! Image pull failures back off into ImagePullBackOff, and repeatedly exiting containers enter CrashLoopBackOff—all reported by Kubelet into Pod.status.',
+    r1HostZh:
+      'Scheduler 把 Pod 分配到 node-1 以后，是谁在机器上收到工单并把容器拉起来的？',
+    r1ExpertZh:
+      '每台节点上的“车间主任”——Kubelet！它盯着 API Server，一看有 Pod 的 nodeName 写了自家名字，立刻通过 CRI（Container Runtime Interface）通知容器运行时拉镜像、建沙箱、起进程。',
+    r1HostEn:
+      'Once the Scheduler assigns a Pod to node-1, who actually receives that work order on the host?',
+    r1ExpertEn:
+      'Kubelet—the floor manager on every Node! It watches API Server for Pods bound to its Node, then calls the Container Runtime over CRI to pull images and start containers.',
+    r2HostZh: '它把容器拉起来就撒手不管了吗，还是后面也要一直盯梢？',
+    r2ExpertZh:
+      '哪能撒手！它既要定时执行 Liveness 和 Readiness 健康探针，还要每隔几秒向 API Server 发节点心跳和 Pod 状态报告。看 3D 里节点左前方的天蓝方块，那条青色连线就是它和 API Server 的实时心跳。',
+    r2HostEn: 'Does Kubelet walk away once the container starts, or keep watching it?',
+    r2ExpertEn:
+      'Never walks away! It runs Liveness and Readiness probes and sends Node heartbeats and Pod statuses back to API Server—that’s the cyan pulse from the sky-blue cube on every Node.',
+    r3HostZh:
+      '我们经常见到的 ImagePullBackOff 和 CrashLoopBackOff，也是 Kubelet 报出来的？',
+    r3ExpertZh:
+      '完全正确！镜像拉不到或者容器进程反复崩溃退出，Kubelet 都会按指数退避策略重试，并把准确原因写进 Pod.status 和 Events，帮你一眼定位是镜像问题还是代码崩了。',
+    r3HostEn: 'So ImagePullBackOff and CrashLoopBackOff are reported by Kubelet too?',
+    r3ExpertEn:
+      'You bet! Whenever image pulls fail or a container exits repeatedly, Kubelet backs off exponentially and writes the exact diagnosis into Pod.status and Events.',
+    r4HostZh: '想看 node-1 上 Kubelet 上报的容量和已分配 Pod，敲什么命令最直观？',
+    r4ExpertZh:
+      '执行 kubectl describe node node-1，容量、Allocatable、Conditions 以及当前运行 Pod 清单一览无余。',
+    r4HostEn: 'What’s the clearest command to inspect what Kubelet reports for node-1?',
+    r4ExpertEn:
+      'Run kubectl describe node node-1 to see capacity, allocatable resources, conditions, and running Pods.',
     practicePromptZh:
       '执行 kubectl describe node node-1，观察节点条件与已调度 Pod 列表。',
     practicePromptEn:
@@ -318,28 +365,34 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [4, 5, 13], lookAt: [4, 1.8, 3] },
     animationType: 'traffic-flow',
     command: 'kubectl get svc,endpoints -A',
-    scenarioZh:
-      'Service 拿到了一个虚拟 ClusterIP，但系统里并没有哪张网卡绑定了这个 IP，请求为什么能准确转到后端 Pod？靠的就是 kube-proxy。',
-    scenarioEn:
-      'A Service gets a virtual ClusterIP that is not bound to any real NIC—kube-proxy makes traffic to that ClusterIP reach healthy backend Pods.',
-    questionZh:
-      '也就是说，每个请求都要先经过 kube-proxy 进程转发一次吗？那性能会不会很差？',
-    questionEn:
-      'Does every packet pass through the kube-proxy userspace process? Wouldn’t that hurt performance?',
-    principleZh:
-      '现代集群默认使用 iptables 或 IPVS（甚至 Cilium eBPF 替代）模式：kube-proxy 监听 Service 和 Endpoints 变化，在内核态维护路由/负载均衡规则，真正的数据包转发完全在内核态完成。',
-    principleEn:
-      'Modern clusters use iptables or IPVS (or eBPF replacements): kube-proxy watches Service/Endpoints and programs kernel-level forwarding rules so packets stay in kernel space.',
-    demoZh:
-      '看 Worker Node 右前方的紫色菱形：它接收来自 Service 与 Endpoints 的后端列表更新，把虚拟流量分发到本机或跨节点的健康 Pod。',
-    demoEn:
-      'Look at the purple diamond on each Worker Node: it synchronizes Service/Endpoints updates and distributes traffic across ready backend Pods.',
-    followupZh: '如果一个 Pod 的 Readiness 探针失败了，kube-proxy 会怎么处理？',
-    followupEn: 'What happens when a Pod fails its Readiness probe?',
-    deepDiveZh:
-      'Endpoint Controller 会把它从 Endpoints 移除，kube-proxy 随即更新转发规则不再把新流量导给它，从而避免把用户请求打到尚未就绪的实例上。',
-    deepDiveEn:
-      'Endpoint Controller removes that Pod from Endpoints, and kube-proxy immediately updates forwarding rules so new traffic avoids the unready Pod.',
+    r1HostZh:
+      '等一下，Service 那个虚拟 ClusterIP 根本没绑在任何网卡上，数据包发过去怎么没丢？',
+    r1ExpertZh:
+      '靠的就是每台节点上的交通协管员——kube-proxy！但别被名字骗了，它可不是站在路中间一个个手搬包裹的笨代理。现代集群里它监听 Service 和 Endpoints 变化，直接把转发规则写进 Linux 内核的 iptables 或 IPVS（有些集群甚至用 Cilium eBPF 取代），真正的数据包全在内核态高速直达健康 Pod。',
+    r1HostEn:
+      'Wait a second—a Service’s ClusterIP isn’t bound to any real NIC, so how do packets not get dropped?',
+    r1ExpertEn:
+      'Thank kube-proxy! Don’t let the word "proxy" fool you, though: instead of forwarding every packet in userspace, it watches Services and Endpoints and programs kernel-level iptables or IPVS rules (or eBPF in newer stacks) so traffic flies straight to ready Pods.',
+    r2HostZh:
+      '如果在 3D 架构里，一个 Pod 的 Readiness 探针突然失败了，kube-proxy 会怎么反应？',
+    r2ExpertZh:
+      'Endpoint Controller 立刻把不健康的 Pod 从 Endpoints 剔除，kube-proxy 收到通知马上更新内核规则，新请求就不会再打到那个故障实例上。',
+    r2HostEn: 'If a Pod suddenly fails its Readiness probe, how does kube-proxy react?',
+    r2ExpertEn:
+      'Endpoint Controller removes it from Endpoints, and kube-proxy immediately updates forwarding rules so new traffic skips the unhealthy Pod.',
+    r3HostZh: '那我们这个浏览器模拟器里，kube-proxy 真的改了我电脑的 iptables 吗？',
+    r3ExpertZh:
+      '当然不会！浏览器沙箱也不可能碰你的操作系统内核。这里我们在 3D 拓扑中展示每台 Node 上的紫色菱形网络代理和流量粒子动画，帮你建立准确的心智模型。',
+    r3HostEn:
+      'Hold on—does this browser simulator touch real iptables rules on my computer?',
+    r3ExpertEn:
+      'Definitely not! Browser sandboxes can’t touch your OS kernel. Here we model kube-proxy’s placement and packet flows visually to build the exact right mental model.',
+    r4HostZh: '怎么查看 kube-proxy 正在监听的 Service 和后端地址清单？',
+    r4ExpertZh:
+      '执行 kubectl get svc,endpoints -A，只要 Endpoints 里有健康 IP，说明这条服务转发链就是通畅的。',
+    r4HostEn: 'How do I check the Services and backend addresses kube-proxy watches?',
+    r4ExpertEn:
+      'Run kubectl get svc,endpoints -A—populated Endpoints confirm your service path has healthy targets.',
     practicePromptZh:
       '执行 kubectl get svc,endpoints -A 检查 Service 与 Endpoints 的对应关系。',
     practicePromptEn:
@@ -364,28 +417,33 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [0, 4.5, 13], lookAt: [0, 1.6, 3] },
     animationType: 'create',
     command: 'kubectl get pods -A',
-    scenarioZh:
-      'Kubernetes 本身并不实现 Linux Namespace 和 Cgroups 隔离，真正拉镜像、起进程的是底层容器运行时（如 containerd、CRI-O）。',
-    scenarioEn:
-      'Kubernetes itself does not create Linux namespaces or cgroups; the Container Runtime (such as containerd or CRI-O) pulls images and spawns containers.',
-    questionZh: '以前不是都说 Docker 吗？为什么 Kubernetes 后来移除 dockershim 了？',
-    questionEn: 'Didn’t everyone use Docker? Why did Kubernetes remove dockershim?',
-    principleZh:
-      '为了解耦具体实现，Kubernetes 定义了 CRI 标准接口。containerd 和 CRI-O 原生实现 CRI，链路更短、内存开销更小；你用 Docker 构建的 OCI 镜像依然完全兼容，可以直接在 containerd 上运行。',
-    principleEn:
-      'Kubernetes standardized on CRI. containerd and CRI-O speak CRI natively with less overhead, while standard OCI images built with Docker still run seamlessly.',
-    demoZh:
-      '观察每个 Worker Node 上的青色运行时模块：Kubelet 通过 CRI 驱动它创建 Pod 沙箱并拉起内部的 Container 进程。',
-    demoEn:
-      'See the cyan runtime dock on each Worker Node: Kubelet drives it over CRI to create Pod sandboxes and launch container processes.',
-    followupZh:
-      '所以“弃用 Docker”其实只是弃用 dockershim 适配层，不是不能用 Dockerfile 了！',
-    followupEn:
-      'So removing Docker support only meant dropping dockershim—Dockerfiles and OCI images still work fine!',
-    deepDiveZh:
-      '完全正确！这是一个流传最广的误解。生产排障时在节点上常用 crictl 替代 docker ps 查看底层容器与镜像。',
-    deepDiveEn:
-      'Exactly—one of the most common misconceptions. On nodes you simply use crictl instead of docker ps to inspect CRI containers.',
+    r1HostZh:
+      '听说 Kubernetes 早就“弃用 Docker”了，那我写的 Dockerfile 和镜像岂不是全废了？',
+    r1ExpertZh:
+      '这可是云原生圈流传最广的谣言！打个比方，手机统一换成 Type-C 接口（CRI 标准），只是拔掉了多余的转接头（dockershim），你的充电线（OCI 镜像）照样完美兼容。Kubernetes 通过 CRI 直接驱动 containerd 或 CRI-O，链路更短、内存开销更小。',
+    r1HostEn:
+      'Wait—didn’t Kubernetes "deprecate Docker"? Does that mean my Dockerfiles and images are useless?',
+    r1ExpertEn:
+      'Biggest myth in cloud native! Think of switching to USB-C (the CRI standard): Kubernetes only dropped an extra adapter layer (dockershim). Standard OCI images built with Docker run seamlessly on containerd or CRI-O with less overhead.',
+    r2HostZh: '那在 3D 节点底座上，Kubelet 和 Container Runtime 之间怎么分工？',
+    r2ExpertZh:
+      'Kubelet 负责读懂 Kubernetes 的 PodSpec，然后下指令给青色运行时模块；Container Runtime 才真正调用 Linux Namespaces 和 Cgroups 隔离出容器进程与文件系统。',
+    r2HostEn:
+      'On each Worker Node in 3D, how do Kubelet and the Container Runtime split the work?',
+    r2ExpertEn:
+      'Kubelet translates PodSpecs into CRI calls, while the Container Runtime creates Linux namespaces and cgroups to isolate actual container processes.',
+    r3HostZh: '以后登录真实节点排障，没有 docker ps 了该用什么命令看底层容器？',
+    r3ExpertZh:
+      '记住 crictl！比如 crictl ps 和 crictl images，它是专为 CRI 运行时准备的命令行工具。不过在我们这个纯前端模拟器里，是用 Kubelet 状态机来模拟拉镜像与启动阶段的。',
+    r3HostEn:
+      'On a real node without docker ps, what command do I use to inspect low-level containers?',
+    r3ExpertEn:
+      'Use crictl—like crictl ps and crictl images—built specifically for CRI runtimes. Inside our browser lab, a Kubelet state machine simulates image pulls and startup states.',
+    r4HostZh: '来瞅一眼当前模拟运行时拉起来的 Pod 状态吧！',
+    r4ExpertZh:
+      '执行 kubectl get pods -A，观察每个 Pod 从 Pending、ContainerCreating 到 Running 的最终结果。',
+    r4HostEn: 'Let’s check the Pods launched by our simulated runtime right now.',
+    r4ExpertEn: 'Run kubectl get pods -A to verify every Pod’s phase across namespaces.',
     practicePromptZh:
       '执行 kubectl get pods -A，观察由模拟 Kubelet + 运行时拉起的 Pod 状态。',
     practicePromptEn:
@@ -410,28 +468,34 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-10, 10, 18], lookAt: [0, 4, 0] },
     animationType: 'focus',
     command: 'kubectl get namespaces',
-    scenarioZh:
-      '研发、测试和监控团队共用一套 Kubernetes 集群，大家都要部署一个叫 web 的 Service，如何避免命名冲突并分权管理？答案是 Namespace。',
-    scenarioEn:
-      'Dev, QA, and observability teams share one cluster and all want a Service named web—Namespaces prevent naming collisions and organize ownership.',
-    questionZh: 'Namespace 是不是像虚拟机一样，把某几台物理 Node 单独圈给一个团队？',
-    questionEn:
-      'Does a Namespace physically carve out a subset of Worker Nodes for a team?',
-    principleZh:
-      '绝对不是！Namespace 是纯逻辑的资源隔离范围，同一 Namespace 的 Pod 可以分散调度到不同物理 Node，不同 Namespace 的 Pod 也可以跑在同一台 Node 上。Node 和 PV 属于集群级资源，不在任何 Namespace 里。',
-    principleEn:
-      'Not at all! A Namespace is purely logical scoping. Pods from one Namespace can span multiple Nodes, and one Node can host Pods from many Namespaces. Nodes and PVs are cluster-scoped.',
-    demoZh:
-      '注意看 3D 视图中的透明青色逻辑光框与虚线连接：Namespace 表达的是逻辑分组归属，和物理 Node 底座是完全正交的两个维度。',
-    demoEn:
-      'Notice the translucent cyan logical aura and dashed links in 3D: Namespaces represent logical grouping, completely orthogonal to physical Worker Nodes.',
-    followupZh: '那不同 Namespace 之间的 Pod 默认能互相网络通信吗？',
-    followupEn:
-      'Can Pods in different Namespaces communicate over the network by default?',
-    deepDiveZh:
-      '默认可以！Namespace 只提供名称隔离，并不自动阻断网络。真正需要网络隔离时必须配合 NetworkPolicy，需要权限隔离则要配合 RBAC 和 ResourceQuota。',
-    deepDiveEn:
-      'Yes by default! Namespaces scope names, not network traffic. Combine them with NetworkPolicy, RBAC, and ResourceQuota for true multi-tenancy.',
+    r1HostZh:
+      '开发、测试、运维共用一套集群，Namespace 是不是像把几台物理服务器圈出来分给不同部门？',
+    r1ExpertZh:
+      '千万别这么理解！Namespace 更像同一栋写字楼里的不同部门工号前缀，而不是独立大楼。它是纯逻辑的资源命名隔离范围：同一 Namespace 的 Pod 可以分散跑在不同物理 Node 上，同一台 Node 也能混跑多个 Namespace 的 Pod。',
+    r1HostEn: 'Hold on—does a Namespace carve out physical servers for separate teams?',
+    r1ExpertEn:
+      'Not at all! Think of department folders in one office building rather than separate buildings. Namespace is purely logical scoping: Pods from one Namespace span multiple Nodes, and one Node hosts Pods from many Namespaces.',
+    r2HostZh:
+      '难怪 3D 架构里 Namespace 是用青色透明线框和虚线连接工作负载，压根没框住物理 Node！',
+    r2ExpertZh:
+      '观察真仔细！Node 和 PersistentVolume 属于集群级资源，天生不在任何 Namespace 里；Deployment、Pod、Service 才归属具体命名空间，不同命名空间里可以放心起同名叫 web 的服务。',
+    r2HostEn:
+      'That’s why the 3D view renders Namespace as a cyan wireframe with dashed logical links instead of wrapping physical Nodes!',
+    r2ExpertEn:
+      'Sharp eye! Nodes and PVs are cluster-scoped and live outside Namespaces, whereas Deployments, Pods, and Services are namespaced so teams won’t collide on names.',
+    r3HostZh: '那把应用放进不同 Namespace 后，网络和安全就自动彻底隔离了吧？',
+    r3ExpertZh:
+      '这可是高频踩坑点！默认情况下，跨 Namespace 的 Pod 照样能互相网络访问。真要做到网络与权限隔离，必须额外搭配 NetworkPolicy、RBAC 和 ResourceQuota。',
+    r3HostEn:
+      'Wait—once apps live in separate Namespaces, are their networks automatically firewalled off?',
+    r3ExpertEn:
+      'Classic trap! By default, Pods across different Namespaces can still reach each other freely. True isolation requires pairing Namespaces with NetworkPolicy, RBAC, and ResourceQuota.',
+    r4HostZh: '怎么查看当前集群已经建了哪些命名空间？',
+    r4ExpertZh:
+      '敲一条 kubectl get namespaces（简写 get ns），就能看到 default 和 learning-lab 等全部逻辑分区。',
+    r4HostEn: 'How do I list all existing Namespaces in the cluster?',
+    r4ExpertEn:
+      'Run kubectl get namespaces—or kubectl get ns—to view every logical partition.',
     practicePromptZh: '执行 kubectl get namespaces，查看集群中的逻辑命名空间列表。',
     practicePromptEn:
       'Run kubectl get namespaces to inspect logical Namespaces in the cluster.',
@@ -450,26 +514,34 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [2, 6, 14], lookAt: [0, 3.2, 2] },
     animationType: 'create',
     command: 'kubectl get pods -A',
-    scenarioZh:
-      '在 Kubernetes 里，你不能直接调度一个孤零零的容器，必须把它放进 Pod 这个“共享房间”里，连同网络 IP 和存储卷一起调度。',
-    scenarioEn:
-      'In Kubernetes you never schedule a bare container directly—you wrap it in a Pod that shares a single network IP and mounted volumes.',
-    questionZh: '为什么不直接用容器作为最小单位，还要多套一层 Pod 概念？',
-    questionEn: 'Why introduce a Pod wrapper instead of scheduling containers directly?',
-    principleZh:
-      '真实业务经常需要主容器 + Sidecar 辅助容器（如日志采集、代理）紧密协作。Pod 让它们共享同一个 Network Namespace（用 localhost 互通）和共享 Volume，同时作为原子单元同生共死、同节点调度。',
-    principleEn:
-      'Real apps often pair a main container with sidecars (log shippers, proxies). A Pod lets them share one network namespace (localhost) and volumes while scheduling together atomically.',
-    demoZh:
-      '看 3D 节点上方的绿色胶囊舱：胶囊颜色实时反映 Pod 阶段（绿色 Running、琥珀 Pending、红色异常），里面嵌套的小方块就是运行中的 Container。',
-    demoEn:
-      'Look at the capsules above the Nodes: color reflects live Pod phase (green Running, amber Pending, red error), and nested cubes inside represent Containers.',
-    followupZh: '如果 Pod 挂了重启，它的 IP 会变吗？',
-    followupEn: 'If a Pod is replaced after failing, does its IP address change?',
-    deepDiveZh:
-      '同一个 Pod 内的容器重启时 IP 保持不变；但一旦 Pod 被删除重建，新 Pod 会分配全新的 IP。因此永远不要硬编码 Pod IP，而要通过 Service 访问。',
-    deepDiveEn:
-      'Container restarts inside the same Pod keep its IP, but a recreated Pod gets a brand-new IP. Never hardcode Pod IPs—always connect via a Service.',
+    r1HostZh:
+      'Kubernetes 既然是编排容器的，干嘛不直接调度单个容器，非要多包一层叫 Pod 的“豌豆荚”？',
+    r1ExpertZh:
+      '因为现实里主业务容器经常需要紧耦合的搭档——比如日志采集或代理 Sidecar。把它们装进同一间“合租房（Pod）”里，就能共享同一个 IP（直接用 localhost 互访）和共享存储卷，调度时同生共死、绝不拆散。当然，平时最常见的一间房里只住 1 个容器。',
+    r1HostEn:
+      'If Kubernetes orchestrates containers, why wrap them inside a "Pod" instead of scheduling bare containers?',
+    r1ExpertEn:
+      'Real apps often need tightly coupled helpers like log shippers or proxies. Putting them in one "shared apartment" (Pod) lets them share one IP over localhost and shared volumes while scheduling together atomically—though single-container Pods are still the most common.',
+    r2HostZh: '看 3D 节点上浮着的一颗颗胶囊舱，颜色有绿有黄还有红，都是在实时变化吗？',
+    r2ExpertZh:
+      '对！绿色代表 Running 健康运行，琥珀色代表 Pending 等待调度，红色闪烁则意味着 ImagePullBackOff 或 CrashLoopBackOff 故障；胶囊里嵌着的小方块就是实际运行的 Container。',
+    r2HostEn:
+      'Those capsules floating above each Node in 3D change between green, amber, and red—is that live status?',
+    r2ExpertEn:
+      'You bet! Green means Running, amber means Pending, and pulsing red flags failures like ImagePullBackOff or CrashLoopBackOff—with nested cubes inside representing Containers.',
+    r3HostZh: '如果一个 Pod 崩了被控制器重建，新 Pod 还会沿用原来的 IP 地址吗？',
+    r3ExpertZh:
+      '不会！Pod 天生是“宠物不是牛，不对——是牛群不是宠物”的易耗品。重建出的新 Pod 会分到全新 IP，所以代码里永远别硬编码 Pod IP，一定要通过 Service 访问。',
+    r3HostEn:
+      'If a Pod crashes and gets replaced by a controller, does the new Pod keep the old IP?',
+    r3ExpertEn:
+      'Nope—Pods are ephemeral cattle, not pets. A recreated Pod gets a brand-new IP, so never hardcode Pod IPs; always connect through a Service.',
+    r4HostZh: '来盘点一下整个集群里正在运行的全部 Pod 吧！',
+    r4ExpertZh:
+      '执行 kubectl get pods -A，记住忘记加 -A 或 -n 时默认只查 default 命名空间哦。',
+    r4HostEn: 'Let’s list every Pod running across the cluster.',
+    r4ExpertEn:
+      'Run kubectl get pods -A—and remember without -A or -n, kubectl only looks in the default Namespace.',
     practicePromptZh:
       '执行 kubectl get pods -A 查看集群中所有 Pod 的状态与所在命名空间。',
     practicePromptEn: 'Run kubectl get pods -A to inspect all Pods and their phases.',
@@ -489,27 +561,34 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [2, 5.5, 11], lookAt: [0, 3.2, 2] },
     animationType: 'focus',
     command: 'kubectl describe pod diagnostics -n learning-lab',
-    scenarioZh:
-      'Pod 内部真正运行 Nginx、MySQL 或业务代码的进程，是每个按照容器镜像启动的 Container。',
-    scenarioEn:
-      'Inside each Pod, the actual Nginx, MySQL, or application processes execute as Containers launched from OCI images.',
-    questionZh: 'Container 上的 requests 和 limits 到底有什么区别？配错了会怎样？',
-    questionEn:
-      'What is the real difference between container requests and limits, and what happens if they are misconfigured?',
-    principleZh:
-      'requests 是调度期承诺的“最低保底资源”，决定 Scheduler 能不能把 Pod 放到某台节点；limits 是运行期天花板，CPU 超限会被节流（Throttling），内存超限则会直接触发 OOMKilled。',
-    principleEn:
-      'Requests guarantee minimum capacity during scheduling; limits cap runtime usage—exceeding CPU limits causes throttling, while exceeding memory limits triggers OOMKilled.',
-    demoZh:
-      '放大观察 Pod 胶囊内部嵌着的亮绿小立方体，它们代表 Pod.spec.containers 中定义的各个业务容器。',
-    demoEn:
-      'Zoom into the bright green mini-cubes nested inside each Pod capsule—they represent each container defined in Pod.spec.containers.',
-    followupZh: '那一个 Pod 里应该把 Web 和数据库两个容器塞在一起吗？',
-    followupEn: 'Should we pack both a web server and a database container into one Pod?',
-    deepDiveZh:
-      '千万别这么做！Web 和数据库扩缩容节奏完全不同，合在一个 Pod 会导致耦合。多容器 Pod 只适用于紧耦合的 Sidecar/InitContainer 协作场景。',
-    deepDiveEn:
-      'Never! Web and database tiers scale independently. Multi-container Pods are meant strictly for tightly coupled sidecars or init containers.',
+    r1HostZh: '容器资源配置里总写 requests 和 limits，听起来像一回事，到底有什么区别？',
+    r1ExpertZh:
+      '打个比方：requests 是你订餐厅时保底预留的 4 人桌（Scheduler 调度看这个），limits 是餐厅允许你最多加凳子坐 6 人的红线（运行时内核看这个）。但要注意边界：CPU 超限只是降速节流（Throttling），内存超限可是直接触发 OOMKilled 干掉进程！',
+    r1HostEn:
+      'Containers always have both requests and limits—aren’t those basically the same thing?',
+    r1ExpertEn:
+      'Think of booking a table: requests are the guaranteed seats the Scheduler reserves, while limits are the hard ceiling at runtime. Watch the difference: exceeding CPU limits throttles you, while exceeding memory limits triggers OOMKilled!',
+    r2HostZh:
+      '那我偷个懒，把 Nginx 前端和 MySQL 数据库塞进同一个 Pod 的两个容器里行不行？',
+    r2ExpertZh:
+      '千万别！前端要随流量弹到 10 份，数据库可不想跟着复制 10 份。多容器 Pod 只适合紧耦合的 Sidecar 或 InitContainer 协作，独立服务请各自建独立的 Deployment/StatefulSet。',
+    r2HostEn:
+      'Can I save effort by putting Nginx and MySQL as two containers inside the same Pod?',
+    r2ExpertEn:
+      'Please don’t! Web tiers and databases scale at totally different rhythms. Multi-container Pods are strictly for tightly coupled sidecars or init containers.',
+    r3HostZh: '顺便问一句，同一个 Pod 里的两个容器能不能同时监听 80 端口？',
+    r3ExpertZh:
+      '不行，直接端口冲突报错！因为它们共享同一套网络命名空间，就像一台电脑上不能跑两个都抢 80 端口的程序。',
+    r3HostEn: 'Quick check: can two containers in the same Pod both listen on port 80?',
+    r3ExpertEn:
+      'No—instant port collision! Because they share one network namespace, ports must be unique inside a Pod.',
+    r4HostZh: '怎么查看某个 Pod 内部容器的镜像、资源配额和挂载目录？',
+    r4ExpertZh:
+      '跑 kubectl describe pod diagnostics -n learning-lab，Containers 区块把配置写得清清楚楚。',
+    r4HostEn:
+      'How can I inspect the containers, resource requests, and mounts inside a Pod?',
+    r4ExpertEn:
+      'Run kubectl describe pod diagnostics -n learning-lab to read the full Containers section.',
     practicePromptZh:
       '运行 kubectl describe pod diagnostics -n learning-lab 查看容器镜像、requests 和挂载点。',
     practicePromptEn:
@@ -530,28 +609,35 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-8, 8, 16], lookAt: [-6, 5.5, 0] },
     animationType: 'rolling-update',
     command: 'kubectl get deployments -A',
-    scenarioZh:
-      '上线新版本既要保证服务不中断，又希望出了 Bug 能 3 秒一键回滚到上一版，这就是 Deployment 最拿手的场景。',
-    scenarioEn:
-      'Shipping a new release with zero downtime and instant rollback when a bug appears is Deployment core superpower.',
-    questionZh: 'Deployment 是直接创建和管理 Pod 的吗？',
-    questionEn: 'Does a Deployment create and manage Pods directly?',
-    principleZh:
-      '不是直接管 Pod，而是通过管理新旧两代 ReplicaSet 间接管 Pod！滚动更新时，Deployment 创建新版本 ReplicaSet，按 maxSurge 和 maxUnavailable 逐步拉起新副本、缩减旧副本，同时保留旧 ReplicaSet 以便秒级回滚。',
-    principleEn:
-      'No—it manages versioned ReplicaSets! During a rolling update, Deployment creates a new ReplicaSet, scales it up while scaling the old one down per maxSurge/maxUnavailable, and retains old ReplicaSets for fast rollback.',
-    demoZh:
-      '看左侧蓝色编排方块通过实线所有权连线指向 ReplicaSet，再由 ReplicaSet 指向各个 Pod，构成经典的 Deployment → ReplicaSet → Pod 三级链条。',
-    demoEn:
-      'Follow the solid ownership arrows from the blue Deployment cube to ReplicaSet and then to Pods—the classic three-tier ownership chain.',
-    followupZh:
-      '如果新版本镜像写错了拉不下来，Deployment 会把旧版本的健康 Pod 全删光吗？',
-    followupEn:
-      'If the new image tag is broken, will Deployment delete all healthy old Pods?',
-    deepDiveZh:
-      '不会！因为新 Pod 始终无法 Ready，受 maxUnavailable 保护，滚动更新会自动卡住，旧版本健康 Pod 依然对外提供服务，你可以立刻执行 kubectl rollout undo 回滚。',
-    deepDiveEn:
-      'No! Because new Pods never become Ready, maxUnavailable stops the rollout so old healthy Pods keep serving while you run kubectl rollout undo.',
+    r1HostZh:
+      '上线新版本既不能停服，出了 Bug 又想三秒回滚，Deployment 凭什么能做到这么丝滑？',
+    r1ExpertZh:
+      '把 Deployment 想成剧场总导演，它不亲自盯每个演员（Pod），而是同时雇佣新旧两位领班（ReplicaSet）。发版时新领班按 maxSurge 招新人，旧领班按 maxUnavailable 慢慢清旧人；演砸了总导演一挥手，旧领班带着原班人马瞬间返场！',
+    r1HostEn:
+      'Zero-downtime releases AND three-second rollbacks—how does Deployment pull that off?',
+    r1ExpertEn:
+      'Think of Deployment as a theater director who manages versioned stage managers (ReplicaSets) instead of individual actors (Pods). During a rollout, the new ReplicaSet scales up per maxSurge while the old scales down per maxUnavailable—and if a bug hits, the old ReplicaSet scales right back up.',
+    r2HostZh: '在 3D 视图里，我能看到这三级“总导演 → 领班 → 演员”的链条吗？',
+    r2ExpertZh:
+      '当然！看左侧蓝色魔方通过实线所有权箭头指向翠绿 ReplicaSet，再指向每个 Pod。你一改镜像，就会看到新旧两代 ReplicaSet 交替接棒的实时动画。',
+    r2HostEn:
+      'Can I actually see that three-tier Deployment → ReplicaSet → Pod chain in 3D?',
+    r2ExpertEn:
+      'Absolutely! Follow the solid ownership arrows from the blue Deployment cube to the emerald ReplicaSet and out to Pods.',
+    r3HostZh:
+      '要是新版本镜像 Tag 写错了根本拉不下来，Deployment 会把在线的健康旧 Pod 全删光吗？',
+    r3ExpertZh:
+      '不会！因为新 Pod 始终没法 Ready，受 maxUnavailable 保护滚动更新会自动刹停，旧版本健康副本继续扛流量，留足时间让你从容执行 kubectl rollout undo。',
+    r3HostEn:
+      'What if I push a broken image tag—will Deployment wipe out all my healthy old Pods?',
+    r3ExpertEn:
+      'Nope! Since new Pods never turn Ready, maxUnavailable halts the rollout automatically so healthy old Pods keep serving while you run kubectl rollout undo.',
+    r4HostZh: '来实战一下，怎么查看和弹性扩容当前的 Deployment？',
+    r4ExpertZh:
+      '执行 kubectl get deployments -A，也可以试着敲 kubectl scale deployment learning-web -n learning-lab --replicas=4 亲眼看 3D 扩容！',
+    r4HostEn: 'How can I inspect and scale a Deployment right now?',
+    r4ExpertEn:
+      'Run kubectl get deployments -A, or scale learning-web to 4 replicas to watch live 3D reconciliation.',
     practicePromptZh:
       '执行 kubectl get deployments -A 或尝试扩容 kubectl scale deployment learning-web -n learning-lab --replicas=4。',
     practicePromptEn:
@@ -572,27 +658,32 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-4, 7.5, 15], lookAt: [-2.5, 5.2, 0] },
     animationType: 'scale',
     command: 'kubectl get rs -A',
-    scenarioZh:
-      '期望运行 3 个 Pod，但某台机器故障掉线导致只剩 2 个，是谁第一时间补建第 3 个 Pod 的？就是 ReplicaSet。',
-    scenarioEn:
-      'When 3 replicas are desired and a node failure drops you to 2, ReplicaSet immediately spawns the missing 3rd Pod.',
-    questionZh: '既然日常都用 Deployment，我们还有必要理解 ReplicaSet 吗？',
-    questionEn:
-      'If we always create Deployments, why do we still need to understand ReplicaSet?',
-    principleZh:
-      '非常有必要！排查滚动更新卡住、查看历史 Revision（deployment.kubernetes.io/revision）以及理解 Pod 名字后缀（如 web-7d4b8c-xyz）的由来，全都要落到 ReplicaSet 上。',
-    principleEn:
-      'Absolutely! Debugging stalled rollouts, reading revision history, and understanding Pod naming hashes all trace back to ReplicaSets.',
-    demoZh:
-      '在 3D 架构里，翠绿的 ReplicaSet 节点位于 Deployment 与 Pod 之间，版本升级时你可以看到新旧两个 ReplicaSet 交替接管副本数。',
-    demoEn:
-      'In 3D, the emerald ReplicaSet sits between Deployment and Pods—during a rollout you can watch old and new ReplicaSets hand off replicas.',
-    followupZh: 'ReplicaSet 是怎么知道哪些 Pod 归自己管的？',
-    followupEn: 'How does a ReplicaSet know which Pods belong to it?',
-    deepDiveZh:
-      '靠 spec.selector 标签选择器加上 ownerReferences！如果手动修改了某个 Pod 的标签让它不再匹配 selector，ReplicaSet 会立刻新起一个 Pod 补齐数量，而被改标签的 Pod 则变为“孤儿”方便你保留现场排障。',
-    deepDiveEn:
-      'Through spec.selector and ownerReferences! Changing a Pod label so it stops matching causes ReplicaSet to spawn a replacement while leaving the original Pod isolated for debugging.',
+    r1HostZh: '既然大家日常都直接写 Deployment，那 ReplicaSet 是不是已经是个过时的摆设？',
+    r1ExpertZh:
+      '绝对不是摆设！它就像军乐队的点名教官：只负责数“带这个标签的队员够不够 3 个，少了补、多了撤”。Deployment 之所以能保留每次发布的版本历史，靠的就是背后这一排按 Revision 编号存下来的 ReplicaSet。',
+    r1HostEn:
+      'If everyone writes Deployments nowadays, is ReplicaSet basically obsolete?',
+    r1ExpertEn:
+      'Far from it! Think of ReplicaSet as a roll-call sergeant ensuring an exact count of label-matching Pods stays alive. Deployment’s revision history and instant rollbacks exist precisely because it keeps past ReplicaSets around.',
+    r2HostZh: '它怎么认出哪些 Pod 归自己管，不会把隔壁服务的 Pod 错算进来吧？',
+    r2ExpertZh:
+      '靠 spec.selector 标签选择器加上 ownerReferences。顺便教你个老手排障神技：线上某个 Pod 抽风，你可以用 kubectl label 改掉它的标签让它脱离 ReplicaSet，教官会立刻补建一个新健康 Pod 顶班，同时保留故障 Pod 现场供你慢慢查！',
+    r2HostEn:
+      'How does it know which Pods belong to it without grabbing another app’s Pods?',
+    r2ExpertEn:
+      'Via spec.selector and ownerReferences. Pro debugging trick: change a misbehaving Pod’s label so ReplicaSet immediately spawns a healthy replacement while leaving the broken Pod isolated for forensic inspection!',
+    r3HostZh: '那如果我把滚动更新后的旧 ReplicaSet 手动全删了会怎样？',
+    r3ExpertZh:
+      '你等于把“时光机存档”删了！以后想用 kubectl rollout undo 回滚到那个版本就再也回不去了。',
+    r3HostEn:
+      'What happens if I manually delete old zero-replica ReplicaSets after a rollout?',
+    r3ExpertEn:
+      'You just deleted your save-game checkpoints—kubectl rollout undo won’t be able to roll back to those revisions anymore.',
+    r4HostZh: '怎么查看当前集群里各个版本的 ReplicaSet 状态？',
+    r4ExpertZh:
+      '敲 kubectl get rs -A，DESIRED、CURRENT 和 READY 三列对齐就说明副本数已经稳稳收敛。',
+    r4HostEn: 'How do I check every ReplicaSet revision in the cluster?',
+    r4ExpertEn: 'Run kubectl get rs -A and verify DESIRED, CURRENT, and READY match.',
     practicePromptZh:
       '运行 kubectl get rs -A 查看每个 ReplicaSet 的 DESIRED、CURRENT 和 READY 副本数。',
     practicePromptEn:
@@ -613,28 +704,34 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-8, 7, 14], lookAt: [-7, 4.5, 4] },
     animationType: 'create',
     command: 'kubectl get statefulsets -A',
-    scenarioZh:
-      '部署 MySQL 主从、Redis 集群或 Kafka 时，每个实例需要固定名称、稳定网络标识和独立数据盘，不能像无状态 Web 一样随意换名字。',
-    scenarioEn:
-      'Databases like MySQL, Redis, or Kafka need stable identities, predictable hostnames, and dedicated disks rather than interchangeable Pods.',
-    questionZh: 'StatefulSet 管理的 Pod 为什么叫 mysql-0、mysql-1，而不是随机哈希后缀？',
-    questionEn:
-      'Why are StatefulSet Pods named mysql-0 and mysql-1 instead of random hashes?',
-    principleZh:
-      '固定有序序号赋予每个实例稳定的网络身份（配合 Headless Service 形成固定 DNS）和一对一绑定的持久化存储，删掉 mysql-0 后重建出来依然叫 mysql-0 并重新挂回原来的数据。',
-    principleEn:
-      'Ordinal indices give each instance a stable identity (and DNS with a Headless Service) plus sticky persistent storage—deleting mysql-0 recreates mysql-0 with the same identity.',
-    demoZh:
-      '看洋红色的有序柱体：StatefulSet 直接拥有其带序号的 Pod（中间不经过 ReplicaSet），确保身份与存储绑定稳定。',
-    demoEn:
-      'Look at the magenta monoliths: StatefulSet directly owns its ordinal Pods with no intermediate ReplicaSet.',
-    followupZh: '在真实集群和我们当前这个浏览器模拟器里，StatefulSet 行为有没有区别？',
-    followupEn:
-      'Is there any difference between real Kubernetes StatefulSet and this browser simulator?',
-    deepDiveZh:
-      '非常好的问题！真实 Kubernetes 默认按 OrderedReady 逐个等待前一个 Pod Ready 再启动下一个，并支持 volumeClaimTemplates 自动为每个副本生成独立 PVC；本模拟器实现的是轻量版，会保留固定序号命名和同名自愈，但一次调谐会齐步补建缺失序号，也不模拟 Headless DNS 解析。',
-    deepDiveEn:
-      'Great question! Real Kubernetes defaults to OrderedReady startup and volumeClaimTemplates per replica. Our browser simulator models stable ordinal naming and self-healing in a lightweight way without ordered waits or Headless DNS.',
+    r1HostZh:
+      'Deployment 好用是好用，为什么部署 MySQL 主从或 Kafka 时大家总喊着要换 StatefulSet？',
+    r1ExpertZh:
+      '无状态 Web 像商场里的共享充电宝，坏一个随便换个随机编号的就行；但数据库像带固定座次和专属档案柜的高管——0 号是主库、1 号是从库，删掉 mysql-0 后重建出来必须依然叫 mysql-0，并重新接回它自己的那块磁盘。',
+    r1HostEn:
+      'Deployments are awesome—so why do folks insist on StatefulSet for MySQL or Kafka?',
+    r1ExpertEn:
+      'Stateless web Pods are interchangeable rental scooters; databases are executives with assigned offices and locked filing cabinets. Delete mysql-0 and StatefulSet recreates mysql-0 with the exact same ordinal identity and sticky disk.',
+    r2HostZh: '我看 3D 图里洋红色的 StatefulSet 直接连着 Pod，中间竟然没有 ReplicaSet？',
+    r2ExpertZh:
+      '观察到位！StatefulSet 直接管理带固定序号的 Pod，不经过 ReplicaSet，这样才能精准维护每个序号的唯一身份与存储映射。',
+    r2HostEn:
+      'In 3D, the magenta StatefulSet links straight to Pods with no ReplicaSet in between?',
+    r2ExpertEn:
+      'Good eye! StatefulSet owns its ordinal Pods directly so it can preserve per-index identity and storage bindings.',
+    r3HostZh: '诚实问一句：真实集群和当前浏览器模拟器里的 StatefulSet 行为完全一样吗？',
+    r3ExpertZh:
+      '必须透明说清边界：真实 K8s 默认按 OrderedReady 等 0 号 Ready 再起 1 号，还支持 volumeClaimTemplates 和 Headless DNS；当前模拟器提供轻量版，完整保留固定序号命名与同名自愈，但一次调谐会齐步补齐缺失序号，也不模拟 Headless DNS 解析。',
+    r3HostEn:
+      'Honest question: does StatefulSet in this browser simulator behave identically to real Kubernetes?',
+    r3ExpertEn:
+      'Let’s be transparent: real K8s defaults to OrderedReady startup, volumeClaimTemplates, and Headless DNS. Our lightweight simulator models stable ordinal naming and same-name self-healing, without sequential waits or Headless DNS.',
+    r4HostZh: '怎么检查我们示例集群里的 mysql StatefulSet 和它的有序 Pod？',
+    r4ExpertZh:
+      '执行 kubectl get statefulsets -A，再去对照 mysql-0 和 mysql-1 的命名，一眼就能记住它的核心特质。',
+    r4HostEn: 'How can I inspect our sample mysql StatefulSet and its ordinal Pods?',
+    r4ExpertEn:
+      'Run kubectl get statefulsets -A and verify the mysql-0 and mysql-1 Pod names.',
     practicePromptZh:
       '执行 kubectl get statefulsets -A 并观察 mysql-0 / mysql-1 Pod 的命名规律。',
     practicePromptEn:
@@ -658,28 +755,31 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-3, 7, 15], lookAt: [-2, 4.5, 4] },
     animationType: 'create',
     command: 'kubectl get daemonsets -A',
-    scenarioZh:
-      '运维团队希望集群里的每一台服务器——包括以后新扩容进来的机器——都自动跑一个 Fluent Bit 日志采集 Agent 或监控 Exporter。',
-    scenarioEn:
-      'Ops wants every server in the cluster—including future newly added Nodes—to automatically run a Fluent Bit log collector or node exporter.',
-    questionZh: '为什么不用 Deployment 把 replicas 写成节点数呢？',
-    questionEn:
-      'Why not just use a Deployment with replicas equal to the number of Nodes?',
-    principleZh:
-      '因为集群节点数量会动态增减，而且普通 Deployment 可能把多个副本调度到同一台机器。DaemonSet 不设副本数，它的目标是“每个符合条件的 Node 恰好运行 1 个 Pod”。',
-    principleEn:
-      'Node counts change dynamically and a Deployment might place two Pods on the same Node. DaemonSet ignores replica counts and guarantees exactly one Pod per eligible Node.',
-    demoZh:
-      '观察橙色环形 DaemonSet：它通过所有权实线向每一台健康的 Worker Node 各派发一个 node-agent Pod。',
-    demoEn:
-      'Watch the orange DaemonSet ring: solid ownership links dispatch exactly one node-agent Pod onto every eligible Worker Node.',
-    followupZh:
-      '如果某台节点打了污点或者不满足 nodeSelector，DaemonSet 还会强行往上放吗？',
-    followupEn: 'What if a Node has a Taint or lacks a required nodeSelector label?',
-    deepDiveZh:
-      '不会强行放置。DaemonSet 同样尊重 nodeSelector 和 Taint/Toleration；而且注意 HPA 无法对 DaemonSet 进行扩缩容，因为它的副本数完全由匹配节点数决定。',
-    deepDiveEn:
-      'It respects nodeSelector and Taint/Toleration—and note that HPA rejects DaemonSet targets because replica count is strictly governed by eligible Nodes.',
+    r1HostZh:
+      '我想在每台服务器上都跑一个 Fluent Bit 日志采集器，用 Deployment 把副本数写成节点数不就行了吗？',
+    r1ExpertZh:
+      '听起来像捷径，实际全是坑！第一，Scheduler 很可能把俩副本全塞进同一台机器；第二，明天新扩容 3 台服务器你还得手动改数字。DaemonSet 就像每层楼标配 1 个消防栓：不写副本数，新加一台合格节点自动补 1 个，节点下线自动清掉。',
+    r1HostEn:
+      'Why not just use a Deployment with replicas equal to my Node count for a Fluent Bit log agent?',
+    r1ExpertEn:
+      'Sounds clever until it bites you! First, the Scheduler might place two Pods on one Node; second, adding Nodes forces manual edits. DaemonSet is like one fire extinguisher per floor—no replica count, automatic coverage on every eligible Node.',
+    r2HostZh: '那如果某台 GPU 节点打了污点，DaemonSet 还会强行往上放吗？',
+    r2ExpertZh:
+      '不会硬闯。它同样遵守 nodeSelector 和 Taint/Toleration，只有满足条件的节点才会获得专属 Pod。',
+    r2HostEn: 'What if a GPU Node has a Taint—does DaemonSet force a Pod onto it anyway?',
+    r2ExpertEn:
+      'Nope! DaemonSet respects nodeSelector and Taint/Toleration, targeting only eligible Nodes.',
+    r3HostZh: '既然它这么自动，我能再给 DaemonSet 挂一个 HPA 按流量扩缩容吗？',
+    r3ExpertZh:
+      '想得美，HPA 会直接拒绝！因为 DaemonSet 的目标永远是“每节点恰好 1 个”，副本数由节点数决定，不归流量指标管。',
+    r3HostEn: 'Can I attach an HPA to autoscale a DaemonSet under heavy log traffic?',
+    r3ExpertEn:
+      'HPA will flat-out reject it! DaemonSet replica count is locked to eligible Nodes, not traffic metrics.',
+    r4HostZh: '怎么验证当前集群里的 DaemonSet 确实每台节点各放了一个？',
+    r4ExpertZh: '执行 kubectl get daemonsets -A，对比 DESIRED 和节点总数，瞬间一目了然。',
+    r4HostEn: 'How can I verify our DaemonSet placed one Pod per Node?',
+    r4ExpertEn:
+      'Run kubectl get daemonsets -A and compare DESIRED against your Node count.',
     practicePromptZh:
       '执行 kubectl get daemonsets -A，对比 DESIRED 与当前集群 Node 数量。',
     practicePromptEn:
@@ -700,26 +800,32 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [9, 7.5, 16], lookAt: [7, 5, 1] },
     animationType: 'traffic-flow',
     command: 'kubectl get svc -A',
-    scenarioZh:
-      '后端 Pod 随时会被扩容、缩容、重启换 IP，前端应用不可能每次都改配置文件里的 IP 地址，因此需要 Service 提供不变的入口。',
-    scenarioEn:
-      'Backend Pods come and go with ephemeral IPs—frontend services cannot rewrite configs every restart, so Service provides a stable virtual endpoint.',
-    questionZh: 'Service 是通过 Deployment 名字来绑定后端的吗？',
-    questionEn: 'Does a Service bind to backends by Deployment name?',
-    principleZh:
-      '不是！Service 完全解耦于 Deployment，它只看 spec.selector 标签选择器！只要同一命名空间里某个 Ready 的 Pod 拥有匹配的 labels，它就会被纳入该 Service 的负载均衡池。',
-    principleEn:
-      'No! Service is completely decoupled from Deployments—it matches Pods purely via spec.selector labels in the same Namespace.',
-    demoZh:
-      '看右侧紫色双锥 Service：虚线表示逻辑选择关系，金黄色流动粒子代表模拟流量经由 Service 和 Endpoints 分发到健康 Pod。',
-    demoEn:
-      'See the purple Service octahedron: dashed lines show logical selection while golden particles visualize simulated traffic flowing through Endpoints to healthy Pods.',
-    followupZh: '那 ClusterIP、NodePort 和 LoadBalancer 三种类型怎么选？',
-    followupEn: 'How do I choose between ClusterIP, NodePort, and LoadBalancer?',
-    deepDiveZh:
-      '集群内部微服务互调默认用 ClusterIP；测试或自建机房对外暴露可用 NodePort；公有云对外提供生产四层入口常用 LoadBalancer，而 HTTP/HTTPS 域名路由则通常在 Service 前面加 Ingress。',
-    deepDiveEn:
-      'Use ClusterIP for internal traffic, NodePort for node-port exposure, LoadBalancer for cloud L4 ingress, and add Ingress in front for HTTP host/path routing.',
+    r1HostZh:
+      '后端 Pod 动不动就重建换 IP，前端总不能每小时改一次配置文件吧，Service 怎么破局？',
+    r1ExpertZh:
+      '把 Service 想成餐厅的前台总机号码，或者食堂的分餐员：不管后厨厨师换了谁、站在哪个灶台，顾客永远只拨同一个稳定号码（ClusterIP + DNS 名称）。不同的是，Service 不认名字认标签，通过 spec.selector 动态把流量分发给所有健康的后端 Pod。',
+    r1HostEn:
+      'Backend Pods constantly change IPs—how does Service keep frontend apps from breaking every hour?',
+    r1ExpertEn:
+      'Picture a restaurant’s main phone number or a cafeteria attendant: cooks swap shifts behind the scenes, yet customers call one unchanging number (ClusterIP + DNS). Service matches healthy backend Pods purely via spec.selector labels.',
+    r2HostZh: '等一下，这么说 Service 根本不管后端是 Deployment 还是裸 Pod？',
+    r2ExpertZh:
+      '完全不管！只要在同一个 Namespace 里、标签匹配且处于 Ready 状态，就会自动进入负载均衡池。看 3D 右侧紫色双锥：虚线代表逻辑选择，金黄色流动粒子代表模拟流量经 Endpoints 流向健康 Pod。',
+    r2HostEn:
+      'Wait—so Service doesn’t even care whether backends come from a Deployment or a standalone Pod?',
+    r2ExpertEn:
+      'Not one bit! Any Ready Pod in the same Namespace matching the selector joins the pool. Watch the purple octahedron in 3D: dashed lines show selection, golden particles show traffic.',
+    r3HostZh: 'ClusterIP、NodePort 和 LoadBalancer 三种类型老记混，生产上怎么选？',
+    r3ExpertZh:
+      '集群内部微服务互调默认用 ClusterIP；测试或自建机房对外暴露可用 NodePort；公有云四层对外暴露用 LoadBalancer；如果几十个 Web 站要按域名和路径共享入口，就在 Service 前面再加一层 Ingress。',
+    r3HostEn:
+      'ClusterIP, NodePort, LoadBalancer—what’s the quick rule of thumb in production?',
+    r3ExpertEn:
+      'ClusterIP for internal calls, NodePort for quick node-port access, LoadBalancer for cloud L4 exposure, and add Ingress in front when routing HTTP hosts and paths.',
+    r4HostZh: '现在来看一眼集群里的 Service 类型和端口映射吧！',
+    r4ExpertZh: '执行 kubectl get svc -A，留意 TYPE、CLUSTER-IP 和 PORT(S) 三列。',
+    r4HostEn: 'Let’s check the Service types and ports running right now.',
+    r4ExpertEn: 'Run kubectl get svc -A and inspect TYPE, CLUSTER-IP, and PORT(S).',
     practicePromptZh:
       '执行 kubectl get svc -A 查看现有 Service 类型、ClusterIP 与端口映射。',
     practicePromptEn:
@@ -740,28 +846,32 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [11, 7, 14], lookAt: [9.5, 4.8, 1] },
     animationType: 'traffic-flow',
     command: 'kubectl get endpoints -A',
-    scenarioZh:
-      '线上排查“Service 存在却访问不通”时，老手的第一反应不是看 Service 自己，而是立刻查它的 Endpoints 列表是不是空的。',
-    scenarioEn:
-      'When debugging an unreachable Service, seasoned engineers check its Endpoints list first to see if it is empty.',
-    questionZh: 'Endpoints 是我手动创建的吗，还是 Kubernetes 自动维护的？',
-    questionEn:
-      'Do I create Endpoints manually, or does Kubernetes maintain them automatically?',
-    principleZh:
-      '只要 Service 定义了 selector，Endpoint Controller 就会自动创建一个同名 Endpoints 对象，实时写入所有匹配标签且处于 Ready 状态的 Pod IP 与端口。',
-    principleEn:
-      'Whenever a Service defines a selector, the Endpoint Controller maintains a same-named Endpoints object listing every matching Ready Pod IP and port.',
-    demoZh:
-      '看 Service 旁边的薰衣草紫中继球：当某个 Pod 变成 NotReady 或标签不匹配时，Endpoints 连线会立即断开，流量不再发往故障实例。',
-    demoEn:
-      'Watch the lavender relay spheres beside Service: if a Pod becomes unready or loses its label, its Endpoint link drops immediately so traffic avoids it.',
-    followupZh: '听说新版本 Kubernetes 都在推 EndpointSlice，和 Endpoints 是什么关系？',
-    followupEn:
-      'I heard newer Kubernetes clusters use EndpointSlice—how does that relate to Endpoints?',
-    deepDiveZh:
-      '超大规模集群中一个 Service 背后可能有上万个 Pod，把所有地址塞进单个 Endpoints 对象会导致网络广播风暴；EndpointSlice 把它们分片（默认每片 100 个）。本模拟器用 Endpoints 直观演示核心原理。',
-    deepDiveEn:
-      'At huge scale, thousands of Pods in one Endpoints object cause heavy watch fan-out; EndpointSlice shards them (~100 per slice). This simulator uses Endpoints to teach the core concept clearly.',
+    r1HostZh:
+      '线上排查“Service 建好了却访问超时”，为什么老运维第一件事不是看 Service，而是查 Endpoints？',
+    r1ExpertZh:
+      '因为 Service 只是门牌号，Endpoints 才是实时更新的“今天真正在岗的员工电话本”！如果电话本是空的，拨总机当然打不通——九成是因为 selector 标签写错了一个字母，或者 Pod 还没通过 Readiness 检查。',
+    r1HostEn:
+      'When a Service times out in production, why do veteran engineers check Endpoints before anything else?',
+    r1ExpertEn:
+      'Because Service is just the front door while Endpoints is the live roster of who is actually on shift! An empty roster immediately points to a selector typo or unready Pods.',
+    r2HostZh: '这个“电话本”需要我自己手写维护吗？',
+    r2ExpertZh:
+      '只要 Service 写了 selector，Endpoint Controller 就会自动生成同名 Endpoints 并实时增删 Pod IP。Pod 一不健康，3D 里那根流量连线立马断开。',
+    r2HostEn: 'Do I have to maintain that Endpoints roster by hand?',
+    r2ExpertEn:
+      'Not when your Service has a selector—Endpoint Controller maintains a same-named Endpoints object automatically, dropping unhealthy Pods right away.',
+    r3HostZh: '听说新版 Kubernetes 都在推 EndpointSlice，Endpoints 是不是要被淘汰了？',
+    r3ExpertZh:
+      '问到点子上了！大集群里一个 Service 背后挂几千个 Pod 时，每次变动广播一整张巨型电话本太费带宽，EndpointSlice 把它按每片约 100 个地址拆开。本模拟器用 Endpoints 直观演示原理，核心思想完全一脉相承。',
+    r3HostEn: 'I heard modern clusters prefer EndpointSlice—why the change?',
+    r3ExpertEn:
+      'Great question! With thousands of Pods behind one Service, broadcasting one giant Endpoints object floods the network. EndpointSlice shards them into ~100-endpoint chunks. Our simulator uses Endpoints to keep the core concept crystal clear.',
+    r4HostZh: '来核对一下我们集群里 learning-web 的后端电话本是不是满员在岗？',
+    r4ExpertZh:
+      '执行 kubectl get endpoints -A，只要 ENDPOINTS 列不是 <none>，说明后端 Pod 已经成功接轨。',
+    r4HostEn: 'Let’s verify learning-web’s Endpoints roster isn’t empty.',
+    r4ExpertEn:
+      'Run kubectl get endpoints -A—anything other than <none> confirms live backend Pods are hooked up.',
     practicePromptZh: '执行 kubectl get endpoints -A，确认 learning-web 的后端地址非空。',
     practicePromptEn:
       'Run kubectl get endpoints -A to verify learning-web has populated backend addresses.',
@@ -781,28 +891,32 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [9, 9.5, 16], lookAt: [7.5, 7.2, 1] },
     animationType: 'traffic-flow',
     command: 'kubectl get ingress -A',
-    scenarioZh:
-      '公司有 20 个 Web 服务，如果每个都买一个公网 LoadBalancer IP 成本太高。用 Ingress 就能共用一个入口，按域名和 URL 路径分发到不同 Service。',
-    scenarioEn:
-      'With 20 web apps, buying 20 cloud LoadBalancers is wasteful—Ingress shares one entry point and routes by HTTP host and path to different Services.',
-    questionZh: '只要我提交了一份 Ingress YAML，外部流量就能自动通了吗？',
-    questionEn:
-      'Once I apply an Ingress YAML, does external HTTP traffic automatically start working?',
-    principleZh:
-      '关键点来了：Ingress 只是“路由规则声明”，集群里必须运行对应的 Ingress Controller（如 NGINX Ingress、Traefik）去读取这些规则并真正配置反向代理，否则规则不会生效。',
-    principleEn:
-      'Crucial distinction: Ingress is only a routing rule declaration. You must also run an Ingress Controller (like NGINX or Traefik) to enforce those rules.',
-    demoZh:
-      '看右上方的靛紫拱门：金色虚线流向后端 Service。如果 Ingress 引用的 Service 名字拼错了，拱门会高亮红色告警。',
-    demoEn:
-      'Look at the indigo gateway arch: golden links point to backend Services, and the arch flashes red if a referenced backend Service is missing.',
-    followupZh: '那我们这个模拟器里的 Ingress 能真正转发浏览器 HTTP 请求吗？',
-    followupEn:
-      'Does Ingress in this browser simulator actually proxy real HTTP traffic?',
-    deepDiveZh:
-      '不能。这里我们严格保持诚实：模拟器的 Ingress Controller 只做静态校验（检查 rules 和 defaultBackend 引用的 Service 是否存在并在 Events 报错）和拓扑可视化，不做真实七层代理或 TLS 终止。',
-    deepDiveEn:
-      'No—being transparent, our simulated Ingress Controller validates referenced backend Services and visualizes routes in 2D/3D, without real HTTP proxying or TLS termination.',
+    r1HostZh:
+      '公司有 20 个 Web 应用，难道要买 20 个公网 LoadBalancer IP 吗？钱包可受不了！',
+    r1ExpertZh:
+      '这时候就该请出商场总大门指示牌——Ingress！它共用一个对外入口，按访问的域名（host）和 URL 路径（path）把 HTTP/HTTPS 请求分发到集群里不同的 Service，既省钱又方便统一挂 TLS 证书。',
+    r1HostEn: 'With 20 web apps, do we really have to pay for 20 cloud LoadBalancer IPs?',
+    r1ExpertEn:
+      'That’s what Ingress saves you from! Like a shopping mall directory at one main entrance, it routes HTTP/HTTPS traffic by host and path to distinct Services while centralizing TLS.',
+    r2HostZh: '等一下，我只要提交一份 Ingress YAML，流量是不是马上就能自动转发了？',
+    r2ExpertZh:
+      '慢着！这可是经典大坑：Ingress 本身只是一张“路由规则纸条”，集群里必须装着真正的 Ingress Controller（比如 NGINX Ingress 或 Traefik）去读纸条并配置反向代理，否则写得再漂亮也不会生效。',
+    r2HostEn:
+      'Wait—the moment I apply an Ingress YAML, does traffic automatically start routing?',
+    r2ExpertEn:
+      'Hold on—classic trap! An Ingress object is just a rule sheet. Without an Ingress Controller like NGINX or Traefik running in the cluster to enforce it, nothing routes.',
+    r3HostZh: '那在我们这个纯前端模拟器里，Ingress 能真转发浏览器请求吗？',
+    r3ExpertZh:
+      '坦白说：不能。我们的模拟 Ingress Controller 只做静态校验（检查 rules 和 defaultBackend 引用的 Service 存不存在，缺了就 3D 标红并在 Events 报警）和拓扑展示，不做真实七层代理或 TLS 终止。',
+    r3HostEn: 'Does Ingress in this browser lab actually proxy live HTTP traffic?',
+    r3ExpertEn:
+      'Transparently: no. Our simulated Ingress Controller validates that referenced backend Services exist—flashing red in 3D if missing—without running a real L7 proxy or TLS termination.',
+    r4HostZh: '怎么查看当前 Ingress 的域名、路径规则和后端校验状态？',
+    r4ExpertZh:
+      '敲 kubectl describe ingress learning-web-ingress -n learning-lab，规则与后端健康状况一目了然。',
+    r4HostEn: 'How can I inspect our Ingress rules and backend validation status?',
+    r4ExpertEn:
+      'Run kubectl describe ingress learning-web-ingress -n learning-lab to inspect hosts, paths, and backend status.',
     practicePromptZh:
       '执行 kubectl describe ingress learning-web-ingress -n learning-lab 查看 host、path 与后端校验状态。',
     practicePromptEn:
@@ -827,27 +941,33 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-6, 4, 15], lookAt: [-5, 0.5, 6] },
     animationType: 'focus',
     command: 'kubectl get configmaps -A',
-    scenarioZh:
-      '同一份容器镜像要依次部署到开发、预发和生产环境，不能每换一个环境就重新打包镜像，所以把非敏感配置抽离到 ConfigMap。',
-    scenarioEn:
-      'The same container image moves across dev, staging, and prod without rebuilding by externalizing non-sensitive settings into a ConfigMap.',
-    questionZh: '更新 ConfigMap 之后，已经运行中的 Pod 会立刻自动生效吗？',
-    questionEn:
-      'When I update a ConfigMap, do running Pods immediately see the new values?',
-    principleZh:
-      '取决于挂载方式！通过环境变量（env/envFrom）注入的配置在容器启动时固定，必须重建 Pod 才会更新；而以普通 Volume 挂载（非 subPath）的配置文件，Kubelet 会周期同步更新，但应用本身仍需支持热重载。',
-    principleEn:
-      'It depends! Values injected via env/envFrom stay frozen until Pod restart. Volume mounts (without subPath) sync periodically via Kubelet, though the app must still reload the file.',
-    demoZh:
-      '看底部配置存储层的琥珀色文档板：虚线标明哪些 Pod 挂载引用了这份配置，而且二者必须处于同一 Namespace。',
-    demoEn:
-      'Look at the amber slab in the config/storage tier: dashed links indicate which Pods mount it within the same Namespace.',
-    followupZh: '数据库密码能顺手放进 ConfigMap 吗？',
-    followupEn: 'Can I toss database passwords into a ConfigMap for convenience?',
-    deepDiveZh:
-      '绝对不行！ConfigMap 明文存放在 etcd 且权限往往较宽，敏感凭据必须放进 Secret（并配合静态加密与最小 RBAC 或外部密钥管理系统）。',
-    deepDiveEn:
-      'Never! ConfigMaps are for non-sensitive settings. Passwords, tokens, and keys belong in Secrets (with encryption at rest and strict RBAC or external secret managers).',
+    r1HostZh:
+      '同一份镜像要上开发、测试、生产三套环境，难道每次改个日志级别都要重新打 Docker 镜像？',
+    r1ExpertZh:
+      '当然不用！ConfigMap 就像游戏机的外插配置卡带：程序本体镜像一份通用，环境参数全抽离到 ConfigMap 里，Pod 通过环境变量或 Volume 文件挂进去即可。',
+    r1HostEn:
+      'Do I really have to rebuild my container image every time a log level changes between staging and prod?',
+    r1ExpertEn:
+      'Never! ConfigMap is like a swappable settings cartridge: keep one immutable image and inject environment-specific settings via env vars or mounted volumes.',
+    r2HostZh: '那我在线改了 ConfigMap，正在跑着的 Pod 会秒级自动生效吗？',
+    r2ExpertZh:
+      '看你怎么挂的！如果是环境变量（env/envFrom），容器启动时就焊死了，必须重建 Pod 才生效；如果是普通 Volume 挂载（非 subPath），Kubelet 会周期同步更新文件，但应用代码本身也得支持热重载。',
+    r2HostEn:
+      'When I update a ConfigMap live, do running Pods pick up the new value immediately?',
+    r2ExpertEn:
+      'Depends on how it’s wired! Env vars are frozen at startup until Pod restart. Normal Volume mounts (without subPath) sync periodically via Kubelet, though your app still has to reload the file.',
+    r3HostZh: '图省事，把数据库密码顺手塞进 ConfigMap 行不行？',
+    r3ExpertZh:
+      '绝对不行！ConfigMap 是明文公开的普通便签，密码、Token、私钥必须放进 Secret，并配好最小权限 RBAC 和静态加密。',
+    r3HostEn: 'Can I be lazy and toss a database password into a ConfigMap?',
+    r3ExpertEn:
+      'Hard no! ConfigMaps are plain sticky notes. Passwords, tokens, and keys belong in Secrets with RBAC and encryption at rest.',
+    r4HostZh: '来看看集群里目前挂载了哪些 ConfigMap？',
+    r4ExpertZh:
+      '执行 kubectl get configmaps -A，注意 Pod 只能直接引用同一 Namespace 下的 ConfigMap。',
+    r4HostEn: 'Let’s inspect the ConfigMaps in our cluster right now.',
+    r4ExpertEn:
+      'Run kubectl get configmaps -A—and remember Pods can only reference ConfigMaps in their own Namespace.',
     practicePromptZh: '执行 kubectl get configmaps -A 查看当前命名空间中的配置项。',
     practicePromptEn: 'Run kubectl get configmaps -A to inspect existing ConfigMaps.',
     summaryZh: 'ConfigMap 以键值对解耦容器镜像与非敏感配置，支持环境变量和卷挂载注入。',
@@ -865,27 +985,33 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-2, 4, 15], lookAt: [-1, 0.5, 6] },
     animationType: 'focus',
     command: 'kubectl get secrets -A',
-    scenarioZh:
-      'API Token、TLS 证书和镜像仓库拉取凭据都需要安全注入容器，而不是硬编码进代码或镜像里。',
-    scenarioEn:
-      'API tokens, TLS certificates, and registry credentials must be injected securely instead of baked into source code or images.',
-    questionZh: 'Secret YAML 里的 data 看起来像乱码，是不是已经自动加密了？',
-    questionEn:
-      'The data field in Secret YAML looks scrambled—is it automatically encrypted?',
-    principleZh:
-      '这是经典误区！YAML 里的 data 只是 Base64 编码，任何人执行 base64 -d 都能一秒还原。Secret 的真正价值在于 K8s 可以对它单独配置 RBAC 权限、以内存 tmpfs 挂载避免落盘，并由管理员开启 etcd EncryptionConfiguration 静态加密。',
-    principleEn:
-      'Classic misconception! Secret YAML data is only Base64-encoded—trivially decoded. Its real security comes from dedicated RBAC, tmpfs in-memory mounts, and etcd Encryption at Rest.',
-    demoZh:
-      '观察底部玫红色的加密棱柱：它通过虚线挂载关联到需要使用凭据的 Pod，与 ConfigMap 明确区分安全等级。',
-    demoEn:
-      'See the rose-red vault prism below: dashed reference links connect it to Pods consuming credentials, visually distinct from ConfigMaps.',
-    followupZh: '那我们写 YAML 时可以把 Secret 提交到 Git 仓库吗？',
-    followupEn: 'Should we commit Secret YAML files directly into Git?',
-    deepDiveZh:
-      '千万别直接提交明文或 Base64 的 Secret 到 Git！生产通常结合 Sealed Secrets、SOPS 或 External Secrets Operator 从 Vault/云 KMS 动态同步。',
-    deepDiveEn:
-      'Never commit raw or Base64 Secrets to Git! Production teams use Sealed Secrets, SOPS, or External Secrets Operator backed by Vault/KMS.',
+    r1HostZh:
+      '我看 Secret YAML 里的 data 是一串看不懂的字符，是不是 Kubernetes 已经帮我强加密了？',
+    r1ExpertZh:
+      '醒醒，那只是 Base64 编码！就好比把密码装在透明塑料袋里，任何人跑一句 base64 -d 一秒还原。Secret 真正的安全优势在于：能单独配置更严格的 RBAC 权限、挂载到 Pod 时走内存 tmpfs 不落盘，并由管理员开启 etcd 静态加密。',
+    r1HostEn:
+      'The data inside Secret YAML looks scrambled—so Kubernetes encrypted it for me, right?',
+    r1ExpertEn:
+      'Wake-up call: that’s just Base64 encoding—like putting a password in a clear ziplock bag! Secret’s real protection comes from dedicated RBAC, in-memory tmpfs mounts, and etcd encryption at rest.',
+    r2HostZh: '那团队协作时，能把 Secret YAML 提交到 Git 仓库统一管理吗？',
+    r2ExpertZh:
+      '千万别把明文或 Base64 的 Secret 直接推到 Git！生产里大家常用 Sealed Secrets、SOPS 或 External Secrets Operator，从 Vault 或云 KMS 动态同步进集群。',
+    r2HostEn: 'So should we never commit raw Secret YAML into Git?',
+    r2ExpertEn:
+      'Never! Production teams use Sealed Secrets, SOPS, or External Secrets Operator pulling from Vault or cloud KMS.',
+    r3HostZh:
+      '3D 底部那颗玫红色三棱柱就是 Secret，如果 Pod 引用了不存在的 Secret 会怎样？',
+    r3ExpertZh:
+      'Pod 会卡在 ContainerCreating 死活起不来，describe pod 的 Events 里会清清楚楚提示 secret not found。',
+    r3HostEn: 'What happens if a Pod tries to mount a Secret that doesn’t exist yet?',
+    r3ExpertEn:
+      'It stalls in ContainerCreating, and kubectl describe pod calls out the missing Secret right in Events.',
+    r4HostZh: '来查查看集群里有哪些 Secret 及其类型？',
+    r4ExpertZh:
+      '执行 kubectl get secrets -A，可以看到 Opaque、TLS 等类型和条目数，记住默认不会直接打印出密钥明文。',
+    r4HostEn: 'Let’s list the Secrets and their types in the cluster.',
+    r4ExpertEn:
+      'Run kubectl get secrets -A to see types like Opaque and data counts without exposing values.',
     practicePromptZh:
       '运行 kubectl get secrets -A 查看当前集群中的 Secret 类型与条目数。',
     practicePromptEn: 'Run kubectl get secrets -A to view Secret types and data counts.',
@@ -905,27 +1031,32 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [5, 3.5, 15], lookAt: [5, -0.2, 6] },
     animationType: 'pvc-bind',
     command: 'kubectl get pv',
-    scenarioZh:
-      '容器本身的文件系统会随 Pod 销毁而清空。为了保存数据库和上传文件，运维或存储系统在集群里提供独立生命周期的 PersistentVolume。',
-    scenarioEn:
-      'Container filesystems vanish when Pods die, so cluster admins or storage provisioners provide PersistentVolumes with independent lifecycles.',
-    questionZh: '业务开发者每次部署应用都要自己写 PV 吗？',
-    questionEn:
-      'Do app developers need to author a PV every time they deploy an application?',
-    principleZh:
-      '不需要！PV 是集群级资源，属于“供给侧”；开发者只需要写 PVC（需求侧）申请空间。PV 和 PVC 一旦满足 StorageClass、accessModes 和容量条件就会一对一绑定（Bound）。',
-    principleEn:
-      'No! PV is cluster-scoped supply; developers only author namespace-scoped PVCs (demand). Once StorageClass, accessModes, and capacity match, they bind 1-to-1.',
-    demoZh:
-      '看底部右侧深绿色的圆柱存储鼓：当 PVC 匹配成功时，会从 PVC 向 PV 建立稳定的绑定连接，即使 Pod 重建，数据依然留在 PV 里。',
-    demoEn:
-      'Look at the green storage drum at the bottom right: once matched, a solid binding links PVC to PV so data outlives any Pod restart.',
-    followupZh: 'PVC 被删掉之后，PV 里的数据会立刻被清空吗？',
-    followupEn: 'If a PVC is deleted, is data inside the PV wiped immediately?',
-    deepDiveZh:
-      '取决于 ReclaimPolicy（回收策略）：Retain 会保留数据等人工清理，Delete 则会联动删除底层云盘。生产核心数据库务必使用 Retain 防止手滑删库。',
-    deepDiveEn:
-      'That depends on reclaimPolicy: Retain preserves data for manual recovery, while Delete removes the backing volume. Critical databases should use Retain.',
+    r1HostZh:
+      '容器一重启，里面写的文件全蒸发了，PersistentVolume 是怎么让数据活得比 Pod 更久的？',
+    r1ExpertZh:
+      '把 PV 想成大厦地下室的独立储物间：租户（Pod）搬走或换人，储物间和里面的箱子纹丝不动。PV 是集群级供给资源，生命周期完全独立于 Pod，底层对接云盘、NFS 或分布式存储。',
+    r1HostEn:
+      'Container files vanish on restart—how does a PersistentVolume keep data alive longer than a Pod?',
+    r1ExpertEn:
+      'Think of a PV as a storage locker in the basement: tenants (Pods) come and go, but the locker stays put. PVs are cluster-scoped storage supply with lifecycles completely independent of Pods.',
+    r2HostZh: '那业务开发每次部署应用，都要自己去定义底层的 PV 吗？',
+    r2ExpertZh:
+      '不需要！管理员或 StorageClass 负责“供房”（PV），开发者只管填“租房申请单”（PVC）。一旦 StorageClass、访问模式和容量达标，控制器自动一对一绑定（Bound）。',
+    r2HostEn: 'Do app developers need to create a PV every time they deploy an app?',
+    r2ExpertEn:
+      'Nope! Admins or StorageClasses supply PVs; developers only file a PVC claim, and the controller binds them 1-to-1.',
+    r3HostZh: '要是哪天手抖把 PVC 删掉了，PV 里存着的核心数据会瞬间清空吗？',
+    r3ExpertZh:
+      '全看 ReclaimPolicy（回收策略）！Delete 会联动销毁底层云盘，Retain 则保留数据等你人工抢救。记住：生产数据库存储卷千万配成 Retain！',
+    r3HostEn:
+      'If someone accidentally deletes the PVC, is the data inside the PV wiped instantly?',
+    r3ExpertEn:
+      'Depends on reclaimPolicy! Delete wipes the backing disk, whereas Retain preserves data for recovery. Always use Retain for critical databases.',
+    r4HostZh: '来瞧瞧集群里有哪些可用的 PV 以及绑定情况？',
+    r4ExpertZh:
+      '敲一条 kubectl get pv（不用加 -n，因为 PV 是集群级资源），就能看到容量、访问模式和 Bound 状态。',
+    r4HostEn: 'How do I check available and bound PVs across the cluster?',
+    r4ExpertEn: 'Run kubectl get pv—no -n flag needed since PVs are cluster-scoped.',
     practicePromptZh:
       '执行 kubectl get pv 观察 PV 的容量、访问模式、StorageClass 和绑定状态。',
     practicePromptEn:
@@ -945,26 +1076,31 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [2, 4, 15], lookAt: [2, 0.5, 6] },
     animationType: 'pvc-bind',
     command: 'kubectl get pvc -A',
-    scenarioZh:
-      '开发者只需要声明“我要一块 2Gi、支持 ReadWriteOnce 的本地存储”，而不用关心底层是 AWS EBS、Ceph 还是 NFS——这份申请单就是 PVC。',
-    scenarioEn:
-      'Developers declare “I need 2Gi of ReadWriteOnce storage” without caring whether it is EBS, Ceph, or NFS—that claim is a PVC.',
-    questionZh: '为什么我的 PVC 创建后一直停在 Pending，连带着挂载它的 Pod 也启动不了？',
-    questionEn: 'Why is my PVC stuck Pending, blocking the Pod that mounts it?',
-    principleZh:
-      'PVC Controller 会按 storageClassName、accessModes 和容量请求去寻找可用 PV。只要三者任一项不满足（比如申请 10Gi 但空闲 PV 只有 5Gi，或者 StorageClass 名字拼错），PVC 就会一直 Pending。',
-    principleEn:
-      'The PVC Controller matches storageClassName, accessModes, and requested capacity against available PVs. Any mismatch leaves the PVC Pending.',
-    demoZh:
-      '观察蓝绿色的 PVC 棱柱：上面连向挂载它的 Pod，下面连向已绑定的 PV；若未绑定，会呈现琥珀色等待告警。',
-    demoEn:
-      'See the teal PVC prism: dashed reference up to its Pod, solid bind down to its PV—or amber pulse if still Pending.',
-    followupZh: '两个不同 Namespace 的 Pod 能共享同一个 PVC 吗？',
-    followupEn: 'Can Pods in two different Namespaces share the same PVC?',
-    deepDiveZh:
-      '不能！PVC 是命名空间级资源，只能被同一 Namespace 内的 Pod 挂载；而且如果访问模式是 ReadWriteOnce（RWO），跨节点的多个 Pod 也不能同时读写同一块卷。',
-    deepDiveEn:
-      'No! PVCs are namespaced and only mountable by Pods in the same Namespace, and ReadWriteOnce volumes cannot be mounted read-write across multiple Nodes simultaneously.',
+    r1HostZh: '为什么不能让 Pod 直接挂 PV，非要在中间多插一张叫 PVC 的申请单？',
+    r1ExpertZh:
+      '为了解耦！就像你在公司提“我要一台 16G 内存笔记本”的申领单（PVC），不用关心 IT 是从戴尔还是联想仓库调货（PV）。这样同一份应用 YAML 搬到 AWS、阿里云或自建机房都不用改底层磁盘代码。',
+    r1HostEn:
+      'Why not let a Pod mount a PV directly instead of adding a PVC claim in the middle?',
+    r1ExpertEn:
+      'Decoupling! A PVC is your IT request saying "I need 2Gi of storage" without caring if it’s EBS, Ceph, or NFS—so your app manifest stays portable across clouds.',
+    r2HostZh:
+      '可我建的 PVC 老是卡在 Pending，连带着挂载它的 Pod 也启动不了，常见凶手是谁？',
+    r2ExpertZh:
+      '核对三件套：storageClassName 名字拼对了吗？accessModes 对得上吗？申请容量是不是超过了所有空闲 PV 的上限？三项只要缺一项，PVC 就会一直亮着琥珀色 Pending 灯。',
+    r2HostEn: 'Why do PVCs keep getting stuck in Pending and blocking my Pod?',
+    r2ExpertEn:
+      'Check the big three: storageClassName, accessModes, and requested capacity vs available PVs. Any single mismatch leaves the PVC stuck Pending.',
+    r3HostZh: '两个不同 Namespace 里的 Pod 能不能省事共用同一张 PVC？',
+    r3ExpertZh:
+      '不行！PVC 是命名空间级资源，只能被同一 Namespace 里的 Pod 挂载；而且如果是 ReadWriteOnce（RWO）块存储，跨节点的多个 Pod 也不能同时读写同一块卷。',
+    r3HostEn: 'Can Pods in two different Namespaces share one PVC to save space?',
+    r3ExpertEn:
+      'No—PVCs are namespaced, and ReadWriteOnce (RWO) volumes can’t be mounted read-write across multiple Nodes at once.',
+    r4HostZh: '来检查一下示例集群里的 learning-data PVC 绑好没有？',
+    r4ExpertZh:
+      '运行 kubectl get pvc -A，看到 STATUS 是 Bound 且 VOLUME 指向 learning-data-pv 就大功告成了！',
+    r4HostEn: 'Let’s verify whether our learning-data PVC is Bound.',
+    r4ExpertEn: 'Run kubectl get pvc -A and confirm STATUS is Bound to learning-data-pv.',
     practicePromptZh:
       '执行 kubectl get pvc -A，确认 learning-data 已与 learning-data-pv 成功 Bound。',
     practicePromptEn:
@@ -985,26 +1121,31 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [2, 7.5, 15], lookAt: [2, 5.2, 4] },
     animationType: 'create',
     command: 'kubectl get jobs -A',
-    scenarioZh:
-      '数据迁移、报表导出或一次性初始化校验脚本，运行成功后就应该正常退出，不需要像 Web 服务那样 24 小时常驻。',
-    scenarioEn:
-      'Data migrations, report exports, and one-off checks should run to completion and exit cleanly rather than staying alive forever.',
-    questionZh: '如果把批处理脚本放进 Deployment 里跑会怎样？',
-    questionEn: 'What happens if I put a batch script inside a Deployment?',
-    principleZh:
-      'Deployment 期望容器永远运行，脚本一退出就会被无限重启！而 Job 专门面向“有限次成功完成”的任务：它按 completions（目标成功次数）、parallelism（并行度）和 backoffLimit（最大重试次数）管理短生命周期 Pod。',
-    principleEn:
-      'A Deployment restarts exited containers endlessly! Job runs short-lived Pods until completions succeed, respecting parallelism and backoffLimit.',
-    demoZh:
-      '看紫罗兰色 Job 方块：它创建工作 Pod，执行成功后 Pod 进入 Succeeded，Job 达到目标 completions 即标记为 Complete。',
-    demoEn:
-      'Watch the violet Job cube: it spawns worker Pods that exit Succeeded until the Job hits its completions target and marks Complete.',
-    followupZh: '如果任务脚本一直报错退出，Job 会无限重试把集群撑爆吗？',
-    followupEn: 'If the batch script keeps crashing, will Job retry forever?',
-    deepDiveZh:
-      '不会！达到 spec.backoffLimit 后，Job Controller 会停止重试并把 Job 标记为 Failed（BackoffLimitExceeded）。记得把容器 restartPolicy 设为 Never 或 OnFailure，不能是 Always。',
-    deepDiveEn:
-      'No! Once spec.backoffLimit is reached, Job Controller stops creating Pods and marks the Job Failed. Always set restartPolicy to Never or OnFailure.',
+    r1HostZh: '我写了个一次性数据清洗脚本，直接放进 Deployment 跑完自动退出不行吗？',
+    r1ExpertZh:
+      '千万别！Deployment 是个强迫症老板，你脚本刚干完活正常退出，它以为你摸鱼挂了，立马把你无限重启！批处理任务应该交给 Job：像请搬家公司，搬完指定次数（completions）验收合格就收工，绝不反复返工。',
+    r1HostEn:
+      'Can I drop a one-off data migration script into a Deployment and let it exit when done?',
+    r1ExpertEn:
+      'Disaster waiting to happen! Deployment expects containers to run forever and will restart your finished script endlessly. Job is like hiring movers: finish the target completions, exit Succeeded, and stop.',
+    r2HostZh: '那 completions 和 parallelism 这两个数字怎么配合？',
+    r2ExpertZh:
+      'completions 是总共要成功干完几趟活，parallelism 是同时最多派几个工人一起干。比如 completions=4、parallelism=2，Job 就会两两并发、分批搞定全部 4 趟。',
+    r2HostEn: 'How do completions and parallelism work together?',
+    r2ExpertEn:
+      'Completions is total successful runs needed; parallelism caps how many Pods run simultaneously. With completions=4 and parallelism=2, it processes two at a time until four succeed.',
+    r3HostZh: '万一脚本本身有 Bug 每次都报错退出，Job 会把整个集群塞满尸体 Pod 吗？',
+    r3ExpertZh:
+      '不会！它有 backoffLimit 最大重试次数安全阀，撞线就停手并把 Job 标为 Failed（BackoffLimitExceeded）。另外记得把 restartPolicy 设为 OnFailure 或 Never，千万不能是 Always。',
+    r3HostEn:
+      'What if my script has a bug and crashes every time—will Job retry forever?',
+    r3ExpertEn:
+      'No—backoffLimit acts as a circuit breaker and marks the Job Failed once exhausted. Also remember to set restartPolicy to Never or OnFailure, never Always.',
+    r4HostZh: '来看看我们集群里的 initial-data-check 批处理任务跑完没？',
+    r4ExpertZh:
+      '执行 kubectl get jobs -A，看 COMPLETIONS 列是否已经达到目标值（比如 2/2）。',
+    r4HostEn: 'Let’s check if our initial-data-check Job has finished.',
+    r4ExpertEn: 'Run kubectl get jobs -A and verify COMPLETIONS hit its target like 2/2.',
     practicePromptZh: '运行 kubectl get jobs -A 查看 initial-data-check 的完成进度。',
     practicePromptEn:
       'Run kubectl get jobs -A to inspect initial-data-check completion counts.',
@@ -1023,28 +1164,34 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [6, 7.5, 15], lookAt: [5, 5.2, 4] },
     animationType: 'create',
     command: 'kubectl get cronjobs -A',
-    scenarioZh:
-      '每天凌晨 3 点备份数据、每 5 分钟汇总一次经营报表，这正是 Linux crontab 在 Kubernetes 里的云原生升级版——CronJob。',
-    scenarioEn:
-      'Nightly 3 AM backups or 5-minute summary reports are handled by CronJob—Kubernetes cloud-native upgrade to Linux crontab.',
-    questionZh: 'CronJob 是直接创建 Pod，还是先创建 Job 再由 Job 创建 Pod？',
-    questionEn:
-      'Does CronJob create Pods directly, or create a Job which then creates Pods?',
-    principleZh:
-      'CronJob 只负责按 schedule 定时创建 Job（不直接管 Pod），再由 Job Controller 负责重试与完成度统计，完美复用了 Job 的可靠性。',
-    principleEn:
-      'CronJob only spawns Jobs on schedule; Job Controller then manages Pod retries and completions—cleanly composing responsibilities.',
-    demoZh:
-      '看深紫时钟圆环：当计划触发或手工 kubectl create job --from=cronjob/... 触发时，所有权链条呈现 CronJob → Job → Pod 三级展开。',
-    demoEn:
-      'Watch the purple clock torus: each trigger spawns a Job, creating a clean CronJob → Job → Pod ownership chain.',
-    followupZh: '如果上一次定时任务还没跑完，下一次时间又到了怎么办？',
-    followupEn:
-      'What if the previous run has not finished when the next schedule arrives?',
-    deepDiveZh:
-      '用 concurrencyPolicy 控制！Allow 允许并发、Forbid 跳过本次触发、Replace 终止旧任务启动新任务；同时用 suspend: true 可以随时一键暂停调度而不必删除配置。',
-    deepDiveEn:
-      'Control it via concurrencyPolicy: Allow, Forbid (skip overlap), or Replace (cancel old). Use suspend: true to pause schedules safely without deleting the manifest.',
+    r1HostZh: '每天凌晨 3 点备份数据库，CronJob 是直接按点创建 Pod，还是先创 Job？',
+    r1ExpertZh:
+      '它像一位自带闹钟的项目经理：闹钟一响就派发一张 Job 任务单，具体怎么重试、怎么算完成全交给 Job 去管。所以 3D 里你能看到清晰的 CronJob → Job → Pod 三级所有权链条。',
+    r1HostEn:
+      'For nightly 3 AM backups, does CronJob spawn Pods directly or create a Job first?',
+    r1ExpertEn:
+      'Like a manager with an alarm clock, CronJob creates a Job on schedule and lets Job handle retries and completions—forming a clean CronJob → Job → Pod ownership chain.',
+    r2HostZh:
+      '如果上一个定时任务卡慢了还没跑完，下一轮闹钟又响了，会不会堆出一堆重复任务？',
+    r2ExpertZh:
+      '这就靠 concurrencyPolicy 把关！Allow 允许并排跑，Forbid 直接跳过本次避免撞车，Replace 则果断掐掉旧的跑新的。维护窗口期还能把 suspend 设为 true 一键静音。',
+    r2HostEn:
+      'What if the previous run is still crawling along when the next schedule fires?',
+    r2ExpertEn:
+      'Control overlaps with concurrencyPolicy: Allow runs concurrently, Forbid skips the new one, and Replace cancels the old one. Plus suspend: true pauses everything without deleting the YAML.',
+    r3HostZh: '上线新 CronJob 前我不想苦等半夜 3 点，怎么马上手动测一次？',
+    r3ExpertZh:
+      '老手秘籍：kubectl create job test-run --from=cronjob/<名字>！它立刻借用 CronJob 的模板拉起一个临时 Job，几秒钟就能验收逻辑。',
+    r3HostEn:
+      'How do I test a brand-new CronJob right now without staying up until 3 AM?',
+    r3ExpertEn:
+      'Pro trick: run kubectl create job test-run --from=cronjob/<name> to spin up an immediate one-off Job from that CronJob template.',
+    r4HostZh: '来看一看示例集群里 periodic-report 的定时计划吧！',
+    r4ExpertZh:
+      '执行 kubectl get cronjobs -A，核对 SCHEDULE 表达式、SUSPEND 状态和当前 ACTIVE 任务数。',
+    r4HostEn: 'Let’s inspect the periodic-report CronJob schedule in our cluster.',
+    r4ExpertEn:
+      'Run kubectl get cronjobs -A to check its SCHEDULE, SUSPEND flag, and ACTIVE count.',
     practicePromptZh:
       '执行 kubectl get cronjobs -A 查看 periodic-report 的计划表达式与暂停状态。',
     practicePromptEn:
@@ -1064,27 +1211,32 @@ export const CLUSTER_COMPONENT_SPECS: ClusterComponentGuideSpec[] = [
     cameraTarget: { position: [-10, 8.5, 16], lookAt: [-8, 6.2, 0] },
     animationType: 'scale',
     command: 'kubectl get hpa -A',
-    scenarioZh:
-      '大促秒杀流量瞬间暴涨 5 倍，凌晨又回落到低谷。靠人工半夜起床敲 kubectl scale 既慢又容易误操作，HPA 可以按指标自动弹性伸缩。',
-    scenarioEn:
-      'Flash-sale traffic surges 5x then drops overnight—instead of waking humans to run kubectl scale, HPA automatically scales replicas from live metrics.',
-    questionZh: 'HPA 计算期望副本数的公式是什么？需要什么前置条件？',
-    questionEn:
-      'How does HPA calculate desired replicas, and what prerequisite is required?',
-    principleZh:
-      '核心公式是 desiredReplicas = ceil(currentReplicas × currentMetric / targetMetric)，并限制在 minReplicas 与 maxReplicas 之间。最常见前置条件是：目标 Pod 容器必须配置 resources.requests.cpu，否则无法算出 CPU 利用率百分比！',
-    principleEn:
-      'desiredReplicas = ceil(currentReplicas * currentMetric / targetMetric), clamped between minReplicas and maxReplicas. Crucial prerequisite: containers must set resources.requests.cpu to compute utilization percentages!',
-    demoZh:
-      '看左侧青蓝弹性棱柱：逻辑虚线指向 Deployment（scaleTargetRef）。当你在负载模拟面板把 CPU 调高到 140%，HPA 立刻计算新副本数驱动 3D Pod 阵列动态扩容。',
-    demoEn:
-      'See the cyan gauge prism linked by a dashed target line to Deployment: raise CPU load in the Metrics Simulator and watch HPA dynamically scale the 3D Pod array.',
-    followupZh: '流量刚一波动就疯狂缩容又扩容（抖动）怎么办？',
-    followupEn: 'How does HPA avoid flapping up and down on brief traffic spikes?',
-    deepDiveZh:
-      'HPA 内置容忍区间（默认 10% 抖动不触发）以及缩容稳定窗口（stabilizationWindowSeconds）和扩缩容速率策略（behavior）。注意本模拟器为了教学可复现性，把稳定窗口压缩到秒级并由可控负载画像驱动，而非随机数字。',
-    deepDiveEn:
-      'HPA uses a 10% tolerance deadband plus scaleDown stabilization windows and behavior policies. Our simulator compresses windows to seconds and uses deterministic load profiles for clear teaching.',
+    r1HostZh:
+      '大促秒杀流量暴涨 5 倍，凌晨又跌回谷底，HPA 是怎么帮运维免去半夜起床手动扩容的？',
+    r1ExpertZh:
+      '把 HPA 想成超市的智能收银台经理：看见排队人数（CPU/内存/RPS 指标）冲破阈值，马上加开收银通道，客流散去再关掉多余窗口省电。核心公式很直白：期望副本数 = ceil(当前副本数 × 当前指标 / 目标指标)，并死死卡在 minReplicas 和 maxReplicas 之间。',
+    r1HostEn:
+      'During flash sales and quiet nights, how does HPA save engineers from 3 AM manual scaling?',
+    r1ExpertEn:
+      'Picture a smart supermarket manager opening extra checkout lanes when queues spike and closing them when traffic fades. Formula: desiredReplicas = ceil(currentReplicas * currentMetric / targetMetric), clamped between minReplicas and maxReplicas.',
+    r2HostZh: '很多人配完 HPA 却发现 TARGETS 一栏老显示 <unknown>，最常见漏了什么？',
+    r2ExpertZh:
+      '九成是因为目标容器没写 resources.requests.cpu！没填分母（requests），HPA 根本没法算出“当前 CPU 利用率百分比”。',
+    r2HostEn: 'Why do so many people configure HPA only to see <unknown> under TARGETS?',
+    r2ExpertEn:
+      'Nine times out of ten they forgot resources.requests.cpu on the container! Without a denominator, HPA cannot calculate utilization percentage.',
+    r3HostZh: '万一流量偶尔抖了一下，HPA 会不会神经质地一秒扩容、下一秒又缩容（抖动）？',
+    r3ExpertZh:
+      '不会！它自带 10% 容忍死区和缩容稳定窗口（stabilizationWindowSeconds），宁可快扩慢缩。顺便透明说明：本模拟器用可控 Metrics Simulator 驱动 HPA，并把冷却窗口压缩到秒级，方便你亲眼复现完整伸缩过程。',
+    r3HostEn: 'What if traffic blips for a second—does HPA flap wildly up and down?',
+    r3ExpertEn:
+      'No! It uses a 10% tolerance deadband plus scale-down stabilization windows—scale up fast, scale down cautiously. In our lab, deterministic Metrics Simulator profiles and second-scale windows make the whole loop easy to observe.',
+    r4HostZh: '怎么查看当前 HPA 规则和可控指标的实时联动？',
+    r4ExpertZh:
+      '执行 kubectl get hpa -A 和 kubectl top pods -A，还可以去 Deployment 详情的负载模拟面板拉高 CPU，亲眼看 3D Pod 阵列动态扩容！',
+    r4HostEn: 'How can I inspect HPA and watch live autoscaling in action?',
+    r4ExpertEn:
+      'Run kubectl get hpa -A and kubectl top pods -A—then spike CPU in the Metrics Simulator to watch 3D Pods scale live!',
     practicePromptZh:
       '执行 kubectl get hpa -A 与 kubectl top pods -A，观察 HPA 与可控指标的联动。',
     practicePromptEn:
@@ -1105,13 +1257,13 @@ function buildComponentScript(spec: ClusterComponentGuideSpec): TeachingScript {
   const baseId = `cluster-component-${spec.id}`
   const steps: TeachingStep[] = [
     {
-      id: `${baseId}-1-scenario`,
-      speaker: 'alex',
-      phase: 'scenario',
+      id: `${baseId}-1-q1`,
+      speaker: 'ken',
+      phase: 'question',
       topic: spec.nameZh,
       topicEn: spec.name,
-      zh: spec.scenarioZh,
-      en: spec.scenarioEn,
+      zh: spec.r1HostZh,
+      en: spec.r1HostEn,
       highlightComponents: [spec.id],
       cameraTarget: spec.cameraTarget,
       animation: {
@@ -1122,24 +1274,13 @@ function buildComponentScript(spec: ClusterComponentGuideSpec): TeachingScript {
       },
     },
     {
-      id: `${baseId}-2-question`,
-      speaker: 'ken',
-      phase: 'question',
-      topic: spec.nameZh,
-      topicEn: spec.name,
-      zh: spec.questionZh,
-      en: spec.questionEn,
-      highlightComponents: [spec.id, ...spec.relatedComponents.slice(0, 1)],
-      cameraTarget: spec.cameraTarget,
-    },
-    {
-      id: `${baseId}-3-principle`,
+      id: `${baseId}-2-a1`,
       speaker: 'alex',
       phase: 'principle',
       topic: spec.nameZh,
       topicEn: spec.name,
-      zh: spec.principleZh,
-      en: spec.principleEn,
+      zh: spec.r1ExpertZh,
+      en: spec.r1ExpertEn,
       highlightComponents: [spec.id, ...spec.relatedComponents],
       cameraTarget: spec.cameraTarget,
       animation: {
@@ -1151,13 +1292,24 @@ function buildComponentScript(spec: ClusterComponentGuideSpec): TeachingScript {
       },
     },
     {
-      id: `${baseId}-4-demo`,
+      id: `${baseId}-3-q2`,
+      speaker: 'ken',
+      phase: 'scenario',
+      topic: spec.nameZh,
+      topicEn: spec.name,
+      zh: spec.r2HostZh,
+      en: spec.r2HostEn,
+      highlightComponents: [spec.id, ...spec.relatedComponents.slice(0, 2)],
+      cameraTarget: spec.cameraTarget,
+    },
+    {
+      id: `${baseId}-4-a2`,
       speaker: 'alex',
       phase: 'demo',
       topic: spec.nameZh,
       topicEn: spec.name,
-      zh: spec.demoZh,
-      en: spec.demoEn,
+      zh: spec.r2ExpertZh,
+      en: spec.r2ExpertEn,
       highlightComponents: [spec.id, ...spec.relatedComponents],
       cameraTarget: spec.cameraTarget,
       command: spec.command,
@@ -1168,35 +1320,35 @@ function buildComponentScript(spec: ClusterComponentGuideSpec): TeachingScript {
       },
     },
     {
-      id: `${baseId}-5-followup`,
+      id: `${baseId}-5-q3`,
       speaker: 'ken',
       phase: 'followup',
       topic: spec.nameZh,
       topicEn: spec.name,
-      zh: spec.followupZh,
-      en: spec.followupEn,
+      zh: spec.r3HostZh,
+      en: spec.r3HostEn,
       highlightComponents: [spec.id],
       cameraTarget: spec.cameraTarget,
     },
     {
-      id: `${baseId}-6-deep-dive`,
+      id: `${baseId}-6-a3`,
       speaker: 'alex',
       phase: 'deep-dive',
       topic: spec.nameZh,
       topicEn: spec.name,
-      zh: spec.deepDiveZh,
-      en: spec.deepDiveEn,
+      zh: spec.r3ExpertZh,
+      en: spec.r3ExpertEn,
       highlightComponents: [spec.id, ...spec.relatedComponents],
       cameraTarget: spec.cameraTarget,
     },
     {
-      id: `${baseId}-7-practice`,
+      id: `${baseId}-7-q4`,
       speaker: 'ken',
       phase: 'practice',
       topic: spec.nameZh,
       topicEn: spec.name,
-      zh: `我来动手验证一下！${spec.practicePromptZh}`,
-      en: `Let me verify it hands-on! ${spec.practicePromptEn}`,
+      zh: spec.r4HostZh,
+      en: spec.r4HostEn,
       highlightComponents: [spec.id],
       cameraTarget: spec.cameraTarget,
       command: spec.command,
@@ -1224,13 +1376,13 @@ function buildComponentScript(spec: ClusterComponentGuideSpec): TeachingScript {
       },
     },
     {
-      id: `${baseId}-8-summary`,
+      id: `${baseId}-8-a4`,
       speaker: 'alex',
       phase: 'summary',
       topic: spec.nameZh,
       topicEn: spec.name,
-      zh: `总结一下：${spec.summaryZh}`,
-      en: `To summarize: ${spec.summaryEn}`,
+      zh: spec.r4ExpertZh,
+      en: spec.r4ExpertEn,
       highlightComponents: [spec.id],
       cameraTarget: spec.cameraTarget,
     },
@@ -1240,7 +1392,7 @@ function buildComponentScript(spec: ClusterComponentGuideSpec): TeachingScript {
     id: baseId,
     refId: spec.id,
     category: 'cluster',
-    title: `${spec.nameZh}`,
+    title: spec.nameZh,
     titleEn: spec.name,
     summary: spec.summaryZh,
     summaryEn: spec.summaryEn,
@@ -1256,31 +1408,25 @@ export const CLUSTER_COMPONENT_SCRIPTS: Record<string, TeachingScript> =
   )
 
 /**
- * Full guided 3D cluster tour combining all 25 components sequentially for automatic narration.
+ * Full guided 3D cluster tour combining all 25 components sequentially in strict Ken->Alex Q&A pairs.
  */
 export const FULL_CLUSTER_GUIDED_TOUR_SCRIPT: TeachingScript = {
   id: 'cluster-full-guided-tour',
   refId: 'full-cluster',
   category: 'cluster',
-  title: 'Kubernetes 25 大核心组件全景 3D 双人巡游',
-  titleEn: 'Complete 25-Component 3D Kubernetes Guided Tour',
+  title: 'Kubernetes 25 大核心组件全景 3D 播客巡游',
+  titleEn: 'Complete 25-Component 3D Kubernetes Podcast Tour',
   summary:
-    '由 Alex 与 Ken 带领，按控制平面 → 节点运行时 → 命名空间 → 工作负载 → 网络流量 → 配置存储的顺序逐组件讲解整个 Kubernetes 3D 架构。',
+    '由好奇主持人 Ken 与风趣专家 Alex 带领，用生动类比和真实机制逐一拆解 3D 集群全部 25 个核心组件。',
   summaryEn:
-    'Alex and Ken guide you through every layer of the 3D Kubernetes architecture from Control Plane to Storage.',
+    'Curious host Ken and witty expert Alex walk through all 25 3D Kubernetes components with analogies and real mechanics.',
   simulationScopeNoteZh:
     '控制平面代理（API Server / etcd / Scheduler / Controller Manager / Kubelet / kube-proxy / Container Runtime）以架构教学模型展示；工作负载与网络存储由浏览器虚拟集群实时驱动。',
   simulationScopeNoteEn:
     'Control-plane and node daemons are teaching models while workload/network/storage resources reflect live virtual cluster state.',
   steps: CLUSTER_COMPONENT_SPECS.flatMap((spec) => {
     const script = CLUSTER_COMPONENT_SCRIPTS[spec.id]
-    // Include scenario, question, principle, demo, summary per component in the mega-tour
-    return [
-      script.steps[0],
-      script.steps[1],
-      script.steps[2],
-      script.steps[3],
-      script.steps[7],
-    ]
+    // 2 tight Q&A pairs (4 steps = two 4-line podcast groups) per component
+    return [script.steps[0], script.steps[1], script.steps[4], script.steps[5]]
   }),
 }

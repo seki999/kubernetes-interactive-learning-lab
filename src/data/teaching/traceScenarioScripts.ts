@@ -805,46 +805,31 @@ spec:
 
 function buildTraceScenarioScript(scenario: TraceScenarioGuide): TeachingScript {
   const baseId = `trace-scenario-${scenario.id}`
-  const steps: TeachingStep[] = [
+  const stepRounds: TeachingStep[] = scenario.flowSteps.flatMap((step, idx) => [
     {
-      id: `${baseId}-1-scenario`,
-      speaker: 'alex',
-      phase: 'scenario',
-      topic: scenario.title,
-      topicEn: scenario.titleEn,
-      zh: `今天我们来拆解「${scenario.title}」的幕后链路。很多人只看到 kubectl 的一行输出，却不知道控制平面和节点之间发生了多少次接力。`,
-      en: `Let's unpack "${scenario.titleEn}". Behind one line of kubectl output, multiple control-plane and node components hand off work.`,
-      highlightComponents: [scenario.flowSteps[0]?.component3dId ?? 'api-server'],
-      command: scenario.triggerCommand,
-    },
-    {
-      id: `${baseId}-2-question`,
-      speaker: 'ken',
-      phase: 'question',
-      topic: scenario.title,
-      topicEn: scenario.titleEn,
-      zh: `Alex，这一整条链路在真实 Kubernetes 集群里具体经过哪些组件？当前浏览器模拟器又做了哪些简化？`,
-      en: `Alex, which exact components run in real Kubernetes here, and what is simplified in this browser simulator?`,
-      highlightComponents: ['api-server', 'etcd'],
-    },
-    {
-      id: `${baseId}-3-principle`,
-      speaker: 'alex',
-      phase: 'principle',
-      topic: `${scenario.title} · 原理与边界`,
-      topicEn: `${scenario.titleEn} · Principle`,
-      zh: `真实 Kubernetes 原理：${scenario.realK8sPrincipleZh} 诚实说明模拟器边界：${scenario.simulatorSimplificationZh}`,
-      en: `Real Kubernetes: ${scenario.realK8sPrincipleEn} Simulator scope: ${scenario.simulatorSimplificationEn}`,
-      highlightComponents: scenario.flowSteps.map((s) => s.component3dId),
-    },
-    ...scenario.flowSteps.map((step, idx): TeachingStep => ({
-      id: `${baseId}-flow-${idx + 1}`,
-      speaker: idx % 2 === 0 ? 'alex' : 'ken',
-      phase: 'demo',
+      id: `${baseId}-flow-${idx + 1}-q`,
+      speaker: 'ken' as const,
+      phase: idx === 0 ? ('scenario' as const) : ('followup' as const),
       topic: `步骤 ${idx + 1} · ${step.component}`,
       topicEn: `Step ${idx + 1} · ${step.component}`,
-      zh: `第 ${idx + 1} 步 [${step.component} · ${step.action}]：${step.zh}`,
-      en: `Step ${idx + 1} [${step.component} · ${step.action}]: ${step.en}`,
+      zh:
+        idx === 0
+          ? `接力棒第一棒交给 ${step.component} 后，它具体先干了哪一件事？`
+          : `紧接着第 ${idx + 1} 棒轮到 ${step.component} 出场了，它拿到前一步结果后又做了什么动作？`,
+      en:
+        idx === 0
+          ? `Once the baton hits ${step.component} first, what exactly does it do?`
+          : `Next up on leg ${idx + 1}, ${step.component} steps in—what does it do with the handoff?`,
+      highlightComponents: [step.component3dId],
+    },
+    {
+      id: `${baseId}-flow-${idx + 1}-a`,
+      speaker: 'alex' as const,
+      phase: 'demo' as const,
+      topic: `步骤 ${idx + 1} · ${step.component}`,
+      topicEn: `Step ${idx + 1} · ${step.component}`,
+      zh: `这一步对应 ${step.action}：${step.zh}`,
+      en: `That triggers ${step.action}: ${step.en}`,
       highlightComponents: [
         step.component3dId,
         ...(step.target3dId ? [step.target3dId] : []),
@@ -856,15 +841,40 @@ function buildTraceScenarioScript(scenario: TraceScenarioGuide): TeachingScript 
         labelZh: step.action,
         labelEn: step.action,
       },
-    })),
+    },
+  ])
+
+  const steps: TeachingStep[] = [
     {
-      id: `${baseId}-practice`,
+      id: `${baseId}-1-q1`,
+      speaker: 'ken',
+      phase: 'question',
+      topic: `${scenario.title} · 全景`,
+      topicEn: `${scenario.titleEn} · Overview`,
+      zh: `等一下，平时我们做「${scenario.title}」时屏幕只弹出一行结果，幕后到底像接力赛一样经过了哪些组件？浏览器模拟器又简化了哪部分？`,
+      en: `Wait a second—"${scenario.titleEn}" only prints a single line in the terminal, so who’s passing the baton behind the scenes, and what does this browser simulator simplify?`,
+      highlightComponents: [scenario.flowSteps[0]?.component3dId ?? 'api-server'],
+      command: scenario.triggerCommand,
+    },
+    {
+      id: `${baseId}-2-a1`,
+      speaker: 'alex',
+      phase: 'principle',
+      topic: `${scenario.title} · 原理与边界`,
+      topicEn: `${scenario.titleEn} · Principle`,
+      zh: `就像快递从下单到派送要过揽收、分拣和骑手好几道关！真实 Kubernetes 里是这样跑的：${scenario.realK8sPrincipleZh} 诚实交代模拟器边界：${scenario.simulatorSimplificationZh}`,
+      en: `Just like an express package moving from pickup to sorting hub to courier! In real Kubernetes: ${scenario.realK8sPrincipleEn} Honest simulator scope: ${scenario.simulatorSimplificationEn}`,
+      highlightComponents: scenario.flowSteps.map((s) => s.component3dId),
+    },
+    ...stepRounds,
+    {
+      id: `${baseId}-final-q`,
       speaker: 'ken',
       phase: 'practice',
-      topic: `${scenario.title} · 触发实战`,
+      topic: `${scenario.title} · 动手触发`,
       topicEn: `${scenario.titleEn} · Hands-on`,
-      zh: `现在轮到你亲手触发这条 Trace！${scenario.challengePromptZh}`,
-      en: `Now trigger this live Trace yourself! ${scenario.challengePromptEn}`,
+      zh: `光听接力流程不过瘾，我现在怎么亲自触发一条真实的追踪记录并盯着 3D 复盘？`,
+      en: `Listening is fun, but how do I trigger a live Trace right now and watch it replay in 3D?`,
       highlightComponents: scenario.flowSteps.map((s) => s.component3dId),
       command: scenario.triggerCommand,
       practiceTask: {
@@ -875,13 +885,13 @@ function buildTraceScenarioScript(scenario: TraceScenarioGuide): TeachingScript 
       },
     },
     {
-      id: `${baseId}-summary`,
+      id: `${baseId}-final-a`,
       speaker: 'alex',
       phase: 'summary',
       topic: `${scenario.title} · 总结`,
       topicEn: `${scenario.titleEn} · Summary`,
-      zh: `总结：沿着 ${scenario.flowSteps.map((s) => s.component).join(' → ')} 这条链路去读 Events 和 Trace，排障思路会瞬间清晰！`,
-      en: `Summary: tracing along ${scenario.flowSteps.map((s) => s.component).join(' → ')} turns guesswork into systematic debugging.`,
+      zh: `动手试吧：${scenario.challengePromptZh} 以后线上遇到问题，顺着 ${scenario.flowSteps.map((s) => s.component).join(' → ')} 这条链查 Events，思路瞬间豁然开朗！`,
+      en: `Go for it: ${scenario.challengePromptEn} Whenever production misbehaves, walk the ${scenario.flowSteps.map((s) => s.component).join(' -> ')} chain via Events and you’ll pinpoint the root cause fast!`,
       highlightComponents: scenario.flowSteps.map((s) => s.component3dId),
     },
   ]

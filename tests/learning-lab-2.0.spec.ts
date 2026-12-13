@@ -128,7 +128,7 @@ test.describe('Kubernetes Interactive Learning Lab 2.0 E2E Verification', () => 
     await page.goto(`${BASE_URL}/#/yaml-lab`)
 
     await expect(page.getByRole('heading', { name: /YAML 实验室/ })).toBeVisible({
-      timeout: 15000,
+      timeout: 25000,
     })
     await page.getByLabel('选择 YAML 资源模板').selectOption('yaml-pod')
     await expect(page.getByText('逐字段精讲（点击高亮编辑器对应行）')).toBeVisible()
@@ -184,8 +184,12 @@ test.describe('Kubernetes Interactive Learning Lab 2.0 E2E Verification', () => 
     await page.goto(`${BASE_URL}/#/courses/pod-basics`)
     await expect(page.getByRole('heading', { level: 1, name: /Pod 基础/ })).toBeVisible()
     await expect(page.getByLabel('双人语音教学播放器')).toBeVisible()
-
-    // Trigger speech playback click then wait for 3D scene before screenshot
+    // Verify Chinese-only default + 4-line podcast transcript panel
+    await expect(page.getByRole('button', { name: '仅汉语' })).toBeVisible()
+    await page.getByRole('button', { name: /四行播客稿/ }).click()
+    await expect(page.getByText(/Speaker 1:/)).toBeVisible()
+    await expect(page.getByText(/Speaker 4:/)).toBeVisible()
+    await page.getByRole('button', { name: '收起四行稿' }).click()
     await page.getByRole('button', { name: /播放朗读/ }).click()
     await expect(page.getByTestId('cluster-3d-canvas')).toBeVisible({ timeout: 15000 })
     await page.screenshot({

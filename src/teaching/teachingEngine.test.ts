@@ -7,10 +7,12 @@ import {
   SceneEngine,
   SpeechEngine,
   TimelineEngine,
+  formatFourLinePodcastScript,
   isEquivalentKubectlCommand,
   progressEngine,
   subscribeTeachingEvents,
   resetTeachingEventBusForTests,
+  useTeachingStore,
   type RichQuizQuestion,
   type TeachingScript,
 } from './index'
@@ -290,5 +292,51 @@ describe('Unified Teaching Engine (8 Subsystems)', () => {
       dueDate: '2026-12-13',
     })
     expect(useProgressStore.getState().reviewPlan).toHaveLength(1)
+  })
+
+  it('defaults to Chinese-only playback & subtitles and formats strict 4-line Speaker 1-4 podcast scripts', () => {
+    const storeState = useTeachingStore.getState()
+    expect(storeState.language).toBe('zh')
+    expect(storeState.subtitleMode).toBe('zh')
+
+    const podcastScript: TeachingScript = {
+      id: 'podcast-sample',
+      refId: 'lb',
+      category: 'cluster',
+      title: '负载均衡器',
+      titleEn: 'Load Balancer',
+      summary: '摘要',
+      summaryEn: 'Summary',
+      steps: [
+        {
+          id: 'p1',
+          speaker: 'ken',
+          phase: 'question',
+          topic: 'LB',
+          zh: '等一下，负载均衡器到底在忙什么？',
+          en: 'Wait a second, what exactly does a load balancer do?',
+          highlightComponents: ['service'],
+        },
+        {
+          id: 'p2',
+          speaker: 'alex',
+          phase: 'principle',
+          topic: 'LB',
+          zh: '想象一下食堂的分餐员，把顾客引导到不同窗口。但真正的负载均衡器是根据配置的算法与健康状态分发请求，而不一定选择队伍最短的窗口。',
+          en: 'Think of a cafeteria attendant who directs customers to different counters. A real load balancer, though, distributes requests based on its configured algorithm and health information, rather than always choosing the shortest queue.',
+          highlightComponents: ['service'],
+        },
+      ],
+    }
+
+    const formatted = formatFourLinePodcastScript(podcastScript)
+    const lines = formatted.split('\n')
+    expect(lines).toHaveLength(4)
+    expect(lines[0]).toBe('Speaker 1: 等一下，负载均衡器到底在忙什么？')
+    expect(lines[1]).toMatch(/^Speaker 2: /)
+    expect(lines[2]).toBe(
+      'Speaker 3: Wait a second, what exactly does a load balancer do?'
+    )
+    expect(lines[3]).toMatch(/^Speaker 4: /)
   })
 })

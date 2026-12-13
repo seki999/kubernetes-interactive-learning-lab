@@ -37,7 +37,7 @@ export function CourseCenterPage() {
         'Listen continuously across all 32 Kubernetes courses with breakpoint resume.',
       steps: COURSES.flatMap((course) => {
         const s = COURSE_TEACHING_SCRIPTS[course.id]
-        return s ? [s.steps[0], s.steps[2], s.steps[7]].filter(Boolean) : []
+        return s ? [s.steps[0], s.steps[1]].filter(Boolean) : []
       }),
     }),
     []

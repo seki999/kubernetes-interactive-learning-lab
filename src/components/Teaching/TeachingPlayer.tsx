@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   SPEAKERS,
+  formatFourLinePodcastScript,
   practiceEngine,
   useTeachingStore,
   type PracticeVerificationResult,
@@ -25,14 +26,24 @@ interface TeachingPlayerProps {
 }
 
 const PHASE_LABELS: Record<TeachingStep['phase'], string> = {
-  scenario: '实际场景',
-  question: 'Ken 提问',
-  principle: '核心原理',
-  demo: '动态演示',
-  followup: '深入追问',
+  scenario: '问题背景',
+  question: '主持人追问',
+  principle: '直观类比与原理',
+  demo: '实战流程演示',
+  followup: '边界追问',
   'deep-dive': '底层机制与避坑',
   practice: '动手实践',
-  summary: '知识总结',
+  summary: '要点总结',
+}
+
+function downloadPodcastTxt(script: TeachingScript, text: string): void {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${script.id}-podcast-4line.txt`
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export function TeachingPlayer({
@@ -78,11 +89,15 @@ export function TeachingPlayer({
 
   const [showVoiceSettings, setShowVoiceSettings] = useState(false)
   const [showTranscript, setShowTranscript] = useState(!compact)
+  const [showFourLineModal, setShowFourLineModal] = useState(false)
+  const [copiedNotice, setCopiedNotice] = useState(false)
   const [practiceState, setPracticeState] = useState<{
     stepId: string
     result: PracticeVerificationResult
   } | null>(null)
   const activeLineRef = useRef<HTMLButtonElement>(null)
+
+  const fourLineText = useMemo(() => formatFourLinePodcastScript(script), [script])
 
   useEffect(() => {
     loadScript(script, initialStepIndex)
@@ -119,6 +134,8 @@ export function TeachingPlayer({
   if (!activeStep) return null
 
   const speaker = SPEAKERS[activeStep.speaker]
+  const zhTag = activeStep.speaker === 'ken' ? 'Speaker 1' : 'Speaker 2'
+  const enTag = activeStep.speaker === 'ken' ? 'Speaker 3' : 'Speaker 4'
   const practiceResult =
     practiceState?.stepId === activeStep.id ? practiceState.result : null
 
@@ -126,6 +143,16 @@ export function TeachingPlayer({
     if (!activeStep.practiceTask) return
     const result = practiceEngine.verify(activeStep.practiceTask)
     setPracticeState({ stepId: activeStep.id, result })
+  }
+
+  const handleCopyFourLine = async () => {
+    try {
+      await navigator.clipboard.writeText(fourLineText)
+      setCopiedNotice(true)
+      window.setTimeout(() => setCopiedNotice(false), 1800)
+    } catch {
+      downloadPodcastTxt(script, fourLineText)
+    }
   }
 
   return (
@@ -138,7 +165,7 @@ export function TeachingPlayer({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-              Alex &amp; Ken 双人讲解
+              科技播客双人对谈
             </span>
             <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
               {script.title}
@@ -151,6 +178,13 @@ export function TeachingPlayer({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setShowFourLineModal((prev) => !prev)}
+            className="rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+          >
+            {showFourLineModal ? '收起四行稿' : '四行播客稿'}
+          </button>
           <button
             type="button"
             onClick={() => setShowTranscript((prev) => !prev)}
@@ -256,10 +290,10 @@ export function TeachingPlayer({
         </label>
       </div>
 
-      {/* Quick language / subtitle / speed pill bars (button-based to avoid polluting page combobox queries) */}
+      {/* Quick language (defaults to zh-only) / subtitle / speed pill bars */}
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
         <div className="flex items-center gap-1">
-          <span>语音:</span>
+          <span>播报:</span>
           {(['zh', 'en', 'bilingual'] as TeachingLanguage[]).map((lang) => (
             <button
               key={lang}
@@ -271,7 +305,7 @@ export function TeachingPlayer({
                   : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700'
               }`}
             >
-              {lang === 'zh' ? '中文' : lang === 'en' ? 'EN' : '双语'}
+              {lang === 'zh' ? '仅汉语' : lang === 'en' ? '仅英文' : '中英双语'}
             </button>
           ))}
         </div>
@@ -294,7 +328,7 @@ export function TeachingPlayer({
                 : mode === 'en'
                   ? '英文'
                   : mode === 'bilingual'
-                    ? '双语'
+                    ? '中英'
                     : '关'}
             </button>
           ))}
@@ -323,26 +357,8 @@ export function TeachingPlayer({
       {showVoiceSettings && (
         <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs sm:grid-cols-2 dark:border-slate-700 dark:bg-slate-800/60">
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-sky-700 dark:text-sky-300">
-              Alex（资深架构师）语音
-            </span>
-            <select
-              aria-label="Alex 语音选择"
-              value={alexVoiceURI}
-              onChange={(e) => setAlexVoiceURI(e.target.value)}
-              className="rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-600 dark:bg-slate-900"
-            >
-              <option value="">自动匹配默认语音</option>
-              {availableVoices.map((voice) => (
-                <option key={`alex-${voice.voiceURI}`} value={voice.voiceURI}>
-                  {voice.name} ({voice.lang})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
             <span className="font-semibold text-violet-700 dark:text-violet-300">
-              Ken（软件工程师）语音
+              Speaker 1 / 3（Ken · 好奇主持人）语音
             </span>
             <select
               aria-label="Ken 语音选择"
@@ -358,6 +374,54 @@ export function TeachingPlayer({
               ))}
             </select>
           </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-sky-700 dark:text-sky-300">
+              Speaker 2 / 4（Alex · 风趣专家）语音
+            </span>
+            <select
+              aria-label="Alex 语音选择"
+              value={alexVoiceURI}
+              onChange={(e) => setAlexVoiceURI(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-600 dark:bg-slate-900"
+            >
+              <option value="">自动匹配默认语音</option>
+              {availableVoices.map((voice) => (
+                <option key={`alex-${voice.voiceURI}`} value={voice.voiceURI}>
+                  {voice.name} ({voice.lang})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
+      {/* Strict 4-line TTS / Subtitle Export Panel */}
+      {showFourLineModal && (
+        <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 text-xs dark:border-indigo-900 dark:bg-indigo-950/30">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-indigo-800 dark:text-indigo-200">
+              标准四行播客稿（Speaker 1–4，无多余标记，可直接导入 TTS/字幕）
+            </span>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={handleCopyFourLine}
+                className="rounded bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700"
+              >
+                {copiedNotice ? '✓ 已复制' : '复制全文'}
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadPodcastTxt(script, fourLineText)}
+                className="rounded border border-indigo-400 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100 dark:text-indigo-300"
+              >
+                导出 .txt
+              </button>
+            </div>
+          </div>
+          <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2.5 font-mono text-[11px] leading-relaxed text-slate-100">
+            {fourLineText}
+          </pre>
         </div>
       )}
 
@@ -384,7 +448,7 @@ export function TeachingPlayer({
                 {speaker.name[0]}
               </span>
               <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                {speaker.name}
+                {zhTag} · {speaker.name}
               </span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 {speaker.titleZh}
@@ -411,6 +475,7 @@ export function TeachingPlayer({
           )}
           {(subtitleMode === 'en' || subtitleMode === 'bilingual') && (
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <span className="mr-1 font-semibold text-slate-500">{enTag}:</span>
               {activeStep.en}
             </p>
           )}
@@ -499,6 +564,7 @@ export function TeachingPlayer({
           {script.steps.map((step, index) => {
             const isActive = index === activeIndex
             const stepSpeaker = SPEAKERS[step.speaker]
+            const stepTag = step.speaker === 'ken' ? 'Speaker 1' : 'Speaker 2'
             return (
               <button
                 key={step.id}
@@ -516,14 +582,14 @@ export function TeachingPlayer({
                     className="font-semibold"
                     style={{ color: stepSpeaker.avatarColor }}
                   >
-                    {stepSpeaker.name}
+                    {stepTag} · {stepSpeaker.name}
                   </span>
                   <span className="text-[10px] text-slate-400">
                     {PHASE_LABELS[step.phase]} · #{index + 1}
                   </span>
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-slate-700 dark:text-slate-200">
-                  {step.zh}
+                  {subtitleMode === 'en' ? step.en : step.zh}
                 </p>
               </button>
             )

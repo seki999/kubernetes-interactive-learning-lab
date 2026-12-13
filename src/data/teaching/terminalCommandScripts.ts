@@ -1012,56 +1012,57 @@ export const TERMINAL_COMMAND_GUIDES: TerminalCommandGuide[] = [
 
 function buildTerminalCommandScript(guide: TerminalCommandGuide): TeachingScript {
   const baseId = `terminal-cmd-${guide.subcommand}`
+  const flagSummaryZh =
+    guide.flags.length > 0
+      ? `最顺手的几个参数是 ${guide.flags.map((f) => `${f.flag}（${f.descZh}）`).join('、')}。`
+      : '它不需要记一堆复杂参数，直接接目标资源名就能上手。'
+  const flagSummaryEn =
+    guide.flags.length > 0
+      ? `Handiest flags: ${guide.flags.map((f) => `${f.flag} (${f.descEn})`).join(', ')}.`
+      : 'No heavy flag soup here—just pass your target resource.'
+
   const steps: TeachingStep[] = [
     {
-      id: `${baseId}-1-scenario`,
-      speaker: 'alex',
-      phase: 'scenario',
-      topic: `kubectl ${guide.subcommand}`,
-      topicEn: `kubectl ${guide.subcommand}`,
-      zh: `先看实际场景：${guide.useCasesZh} 这时候主力命令就是 kubectl ${guide.subcommand}。`,
-      en: `Let's start with a real scenario: ${guide.useCasesEn} That's where kubectl ${guide.subcommand} shines.`,
-      highlightComponents: guide.archImpactComponents,
-      command: guide.demoCommand,
-    },
-    {
-      id: `${baseId}-2-question`,
+      id: `${baseId}-1-q1`,
       speaker: 'ken',
       phase: 'question',
       topic: `kubectl ${guide.subcommand}`,
       topicEn: `kubectl ${guide.subcommand}`,
-      zh: `Alex，kubectl ${guide.subcommand} 具体语法和最常用的参数有哪些？`,
-      en: `Alex, what is the exact syntax and which flags matter most for kubectl ${guide.subcommand}?`,
+      zh: `等一下，平时什么时候最该掏出 kubectl ${guide.subcommand}？它到底帮我们干了什么活？`,
+      en: `Wait a second—when do I actually reach for kubectl ${guide.subcommand}, and what does it really do?`,
       highlightComponents: guide.archImpactComponents,
-      command: guide.syntax,
+      command: guide.demoCommand,
     },
     {
-      id: `${baseId}-3-principle`,
+      id: `${baseId}-2-a1`,
       speaker: 'alex',
       phase: 'principle',
       topic: `kubectl ${guide.subcommand}`,
       topicEn: `kubectl ${guide.subcommand}`,
-      zh: `${guide.purposeZh} 标准语法是 ${guide.syntax}。${
-        guide.flags.length > 0
-          ? `重点参数包括：${guide.flags.map((f) => `${f.flag}（${f.descZh}）`).join('；')}。`
-          : '这条命令结构简洁，直接跟目标对象名称即可。'
-      }`,
-      en: `${guide.purposeEn} Syntax: ${guide.syntax}. ${
-        guide.flags.length > 0
-          ? `Key flags: ${guide.flags.map((f) => `${f.flag} (${f.descEn})`).join('; ')}.`
-          : 'Its syntax is concise—just pass the target name.'
-      }`,
+      zh: `简单说，${guide.purposeZh} 就像运维工具箱里的专用扳手，专治这类场景：${guide.useCasesZh} 标准语法记牢就行：${guide.syntax}。${flagSummaryZh}`,
+      en: `In short, ${guide.purposeEn} Think of it as the dedicated wrench for ${guide.useCasesEn} Syntax: ${guide.syntax}. ${flagSummaryEn}`,
       highlightComponents: guide.archImpactComponents,
       command: guide.syntax,
     },
     {
-      id: `${baseId}-4-demo`,
+      id: `${baseId}-3-q2`,
+      speaker: 'ken',
+      phase: 'scenario',
+      topic: `kubectl ${guide.subcommand}`,
+      topicEn: `kubectl ${guide.subcommand}`,
+      zh: `光听语法有点干，跑一条真实示例看看输出长啥样，背后 3D 集群又发生了什么变化？`,
+      en: `Syntax alone is dry—what does a real run look like, and what happens inside the 3D cluster behind the scenes?`,
+      highlightComponents: guide.archImpactComponents,
+      command: guide.demoCommand,
+    },
+    {
+      id: `${baseId}-4-a2`,
       speaker: 'alex',
       phase: 'demo',
       topic: `kubectl ${guide.subcommand}`,
       topicEn: `kubectl ${guide.subcommand}`,
-      zh: `现在看自动输入与模拟执行演示：${guide.demoCommand}。输出结果解读：${guide.outputExplainZh}`,
-      en: `Watch the live demo: ${guide.demoCommand}. Output breakdown: ${guide.outputExplainEn}`,
+      zh: `来，试试 ${guide.demoCommand}！屏幕输出要这么看：${guide.outputExplainZh} 而在幕后架构里，${guide.archImpactZh}`,
+      en: `Watch ${guide.demoCommand} in action! Here’s how to read the output: ${guide.outputExplainEn} Under the hood, ${guide.archImpactEn}`,
       highlightComponents: guide.archImpactComponents,
       command: guide.demoCommand,
       animation: {
@@ -1073,33 +1074,33 @@ function buildTerminalCommandScript(guide: TerminalCommandGuide): TeachingScript
       },
     },
     {
-      id: `${baseId}-5-followup`,
+      id: `${baseId}-5-q3`,
       speaker: 'ken',
       phase: 'followup',
       topic: `kubectl ${guide.subcommand}`,
       topicEn: `kubectl ${guide.subcommand}`,
-      zh: `执行完这条命令后，背后 3D 集群架构里到底发生了什么变化？平时大家最容易踩什么坑？`,
-      en: `What actually happens inside the 3D cluster architecture when this runs, and what mistakes do people usually make?`,
+      zh: `那老实说，大家用 kubectl ${guide.subcommand} 时最容易踩哪个暗坑？`,
+      en: `Be honest—what’s the #1 trap people fall into with kubectl ${guide.subcommand}?`,
       highlightComponents: guide.archImpactComponents,
     },
     {
-      id: `${baseId}-6-deep-dive`,
+      id: `${baseId}-6-a3`,
       speaker: 'alex',
       phase: 'deep-dive',
       topic: `kubectl ${guide.subcommand}`,
       topicEn: `kubectl ${guide.subcommand}`,
-      zh: `架构变化：${guide.archImpactZh} 常见错误：${guide.commonMistakesZh}`,
-      en: `Architecture impact: ${guide.archImpactEn} Common pitfall: ${guide.commonMistakesEn}`,
+      zh: `最高频的翻车点就是这个：${guide.commonMistakesZh}${guide.simulationNoteZh ? ` 顺便透明提醒模拟边界：${guide.simulationNoteZh}` : ''}`,
+      en: `Classic gotcha right here: ${guide.commonMistakesEn}${guide.simulationNoteEn ? ` Transparent simulator note: ${guide.simulationNoteEn}` : ''}`,
       highlightComponents: guide.archImpactComponents,
     },
     {
-      id: `${baseId}-7-practice`,
+      id: `${baseId}-7-q4`,
       speaker: 'ken',
       phase: 'practice',
       topic: `kubectl ${guide.subcommand}`,
       topicEn: `kubectl ${guide.subcommand}`,
-      zh: `轮到你动手试一试：${guide.practicePromptZh}`,
-      en: `Your turn to practice: ${guide.practicePromptEn}`,
+      zh: `听懂了！轮到我自己敲一遍检验手感，这次具体要完成什么任务？`,
+      en: `Makes total sense! My turn to type it out—what’s the hands-on challenge here?`,
       highlightComponents: guide.archImpactComponents,
       command: guide.demoCommand,
       practiceTask: {
@@ -1112,13 +1113,13 @@ function buildTerminalCommandScript(guide: TerminalCommandGuide): TeachingScript
       },
     },
     {
-      id: `${baseId}-8-summary`,
+      id: `${baseId}-8-a4`,
       speaker: 'alex',
       phase: 'summary',
       topic: `kubectl ${guide.subcommand}`,
       topicEn: `kubectl ${guide.subcommand}`,
-      zh: `总结：kubectl ${guide.subcommand} 的核心职责是——${guide.purposeZh} 记住结合 -n 与 describe/events 形成闭环排障。`,
-      en: `Summary: kubectl ${guide.subcommand} — ${guide.purposeEn} Pair it with -n and describe/events for solid troubleshooting.`,
+      zh: `任务很明确：${guide.practicePromptZh} 放心，等价写法（比如简写 po、deploy 或 --all-namespaces）系统全都认，敲完直接看真实虚拟集群反馈！`,
+      en: `Here’s your mission: ${guide.practicePromptEn} Equivalent forms like po, deploy, or --all-namespaces all pass as long as real simulator output and state match!`,
       highlightComponents: guide.archImpactComponents,
     },
   ]
@@ -1127,8 +1128,8 @@ function buildTerminalCommandScript(guide: TerminalCommandGuide): TeachingScript
     id: baseId,
     refId: guide.subcommand,
     category: 'terminal',
-    title: `kubectl ${guide.subcommand} 实战详解`,
-    titleEn: `Mastering kubectl ${guide.subcommand}`,
+    title: `kubectl ${guide.subcommand} 播客实战`,
+    titleEn: `kubectl ${guide.subcommand} Podcast Drill`,
     summary: guide.purposeZh,
     summaryEn: guide.purposeEn,
     simulationScopeNoteZh: guide.simulationNoteZh,
