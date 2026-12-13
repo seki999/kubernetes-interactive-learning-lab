@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEtcdStore } from '@/kubernetes/api-server/store'
 import { useThemeStore } from '@/stores/useThemeStore'
 import { ResourceDetailPanel } from '@/components/ResourceDetailPanel'
@@ -85,9 +85,30 @@ export function Cluster3DView({
     FULL_CLUSTER_GUIDED_TOUR_SCRIPT
   )
   const [showGuidedPanel, setShowGuidedPanel] = useState(!compact)
+  const [showLabels, setShowLabels] = useState(true)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [webglFallback, setWebglFallback] = useState<boolean>(() => !isWebGLAvailable())
   const [cmdToast, setCmdToast] = useState<string | null>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
+
+  // Keep fullscreen layout state synced with native browser Fullscreen API (including Esc exit)
+  useEffect(() => {
+    const handleFsChange = () => {
+      const el = wrapperRef.current
+      setIsFullscreen(Boolean(el && document.fullscreenElement === el))
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.fullscreenElement) {
+        setIsFullscreen(false)
+      }
+    }
+    document.addEventListener('fullscreenchange', handleFsChange)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
 
   const activeResources = useMemo(
     () =>
@@ -163,9 +184,18 @@ export function Cluster3DView({
     const el = wrapperRef.current
     if (!el) return
     if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
+      document.exitFullscreen().catch(() => {
+        setIsFullscreen(false)
+      })
+    } else if (isFullscreen) {
+      setIsFullscreen(false)
     } else if (typeof el.requestFullscreen === 'function') {
-      el.requestFullscreen().catch(() => {})
+      el.requestFullscreen().catch(() => {
+        // Fallback to viewport-filling CSS fullscreen if native API is blocked
+        setIsFullscreen(true)
+      })
+    } else {
+      setIsFullscreen(true)
     }
   }
 
@@ -182,14 +212,23 @@ export function Cluster3DView({
     ? CLUSTER_COMPONENT_SPECS.find((s) => s.id === selectedNode.componentId)
     : undefined
 
+  const showSideDrawer = !compact && (showGuidedPanel || Boolean(selectedNode))
+  const resolvedCanvasHeightClass = isFullscreen
+    ? 'flex-1 min-h-0'
+    : (heightClassName ?? (compact ? 'h-64' : 'h-[540px]'))
+
   return (
     <div
       ref={wrapperRef}
-      className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60"
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 flex h-screen w-screen flex-col gap-2 overflow-hidden bg-slate-100 p-3 text-slate-900 dark:bg-slate-950 dark:text-slate-100'
+          : 'flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60'
+      }
     >
       {/* Top HUD Controls */}
       {!compact && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-md bg-sky-600 px-2 py-1 font-semibold text-white">
               3D 动态 Kubernetes 架构
@@ -233,6 +272,31 @@ export function Cluster3DView({
             </button>
             <button
               type="button"
+              onClick={() => {
+                if (showSideDrawer) {
+                  setShowGuidedPanel(false)
+                  setSelectedNodeId(null)
+                } else {
+                  setShowGuidedPanel(true)
+                }
+              }}
+              className="rounded-md border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+            >
+              {showSideDrawer ? '收起讲解栏' : '展开讲解栏'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLabels((v) => !v)}
+              className={`rounded-md border px-2 py-1 ${
+                showLabels
+                  ? 'border-slate-300 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800'
+                  : 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200'
+              }`}
+            >
+              {showLabels ? '仅显高亮标签' : '显示全部标签'}
+            </button>
+            <button
+              type="button"
               onClick={handleResetCamera}
               className="rounded-md border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
             >
@@ -241,9 +305,13 @@ export function Cluster3DView({
             <button
               type="button"
               onClick={handleFullscreen}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+              className={`rounded-md border px-2.5 py-1 font-medium ${
+                isFullscreen
+                  ? 'border-rose-500 bg-rose-600 text-white hover:bg-rose-700'
+                  : 'border-slate-300 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800'
+              }`}
             >
-              全屏
+              {isFullscreen ? '退出全屏' : '全屏'}
             </button>
           </div>
 
@@ -272,7 +340,7 @@ export function Cluster3DView({
 
       {/* Layer Toggles & Sliders */}
       {!compact && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-slate-500">分层开关：</span>
             {(Object.keys(LAYER_LABELS) as Layer3D[]).map((layer) => (
@@ -337,15 +405,27 @@ export function Cluster3DView({
 
       {/* Main 3D Stage + Optional Detail/Teaching Panel */}
       <div
-        className={`grid gap-3 ${
-          !compact && (showGuidedPanel || selectedNode)
-            ? 'lg:grid-cols-[minmax(0,1fr)_22rem]'
-            : 'grid-cols-1'
-        }`}
+        className={
+          isFullscreen
+            ? 'flex min-h-0 flex-1 gap-3 overflow-hidden'
+            : `grid gap-3 ${
+                showSideDrawer ? 'lg:grid-cols-[minmax(0,1fr)_24.5rem]' : 'grid-cols-1'
+              }`
+        }
       >
-        <div className="flex flex-col gap-2">
+        <div
+          className={
+            isFullscreen
+              ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-1.5'
+              : 'flex flex-col gap-2'
+          }
+        >
           {webglFallback ? (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/40">
+            <div
+              className={`rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/40 ${
+                isFullscreen ? 'flex min-h-0 flex-1 flex-col' : ''
+              }`}
+            >
               <p className="font-semibold text-amber-800 dark:text-amber-300">
                 当前浏览器环境未启用 WebGL，已自动降级为 2D
                 交互拓扑图（保证功能完整可用，不出现空白页）。
@@ -353,7 +433,9 @@ export function Cluster3DView({
               {!compact &&
                 typeof navigator !== 'undefined' &&
                 !/jsdom/i.test(navigator.userAgent) && (
-                  <div className="mt-2 h-[420px]">
+                  <div
+                    className={isFullscreen ? 'mt-2 min-h-0 flex-1' : 'mt-2 h-[420px]'}
+                  >
                     <ClusterTopology />
                   </div>
                 )}
@@ -362,7 +444,7 @@ export function Cluster3DView({
             <Suspense
               fallback={
                 <div
-                  className={`flex items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 ${heightClassName ?? (compact ? 'h-64' : 'h-[480px]')}`}
+                  className={`flex items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 ${resolvedCanvasHeightClass}`}
                 >
                   正在按需加载 3D 架构引擎……
                 </div>
@@ -377,15 +459,16 @@ export function Cluster3DView({
                 autoTour={autoTour}
                 activeAnimation={activeAnimation}
                 darkMode={theme === 'dark'}
+                showLabels={showLabels}
                 onSelectNode={handleSelectNode}
                 onWebGLUnavailable={() => setWebglFallback(true)}
-                heightClassName={heightClassName ?? (compact ? 'h-64' : 'h-[480px]')}
+                heightClassName={resolvedCanvasHeightClass}
               />
             </Suspense>
           )}
 
           {/* Connection Type Legend */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-slate-600 dark:text-slate-400">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-slate-600 dark:text-slate-400">
             <span className="font-semibold">连线类型说明：</span>
             {Object.entries(RELATION_EDGE_STYLES).map(([key, style]) => (
               <span key={key} className="inline-flex items-center gap-1.5">
@@ -405,15 +488,21 @@ export function Cluster3DView({
           </div>
 
           {cmdToast && (
-            <pre className="overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-xs text-emerald-300">
+            <pre className="shrink-0 overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-xs text-emerald-300">
               {cmdToast}
             </pre>
           )}
         </div>
 
         {/* Right Side Panel: Selected Component Details + Dual-Speaker Teaching Player */}
-        {!compact && (showGuidedPanel || selectedNode) && (
-          <div className="flex max-h-[560px] flex-col gap-3 overflow-auto">
+        {showSideDrawer && (
+          <div
+            className={
+              isFullscreen
+                ? 'flex h-full w-[420px] max-w-[38vw] shrink-0 flex-col gap-3 overflow-y-auto pr-0.5'
+                : 'flex max-h-[600px] flex-col gap-3 overflow-auto'
+            }
+          >
             {selectedNode && (
               <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between">

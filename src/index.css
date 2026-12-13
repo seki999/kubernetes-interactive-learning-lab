@@ -52,3 +52,12 @@ body {
   background-color: rgba(56, 189, 248, 0.24);
   border-left: 3px solid #38bdf8;
 }
+
+/* 3D 架构全屏背景无缝匹配主题，避免浏览器默认深灰/纯黑底色 */
+:fullscreen::backdrop {
+  background-color: #f1f5f9;
+}
+
+.dark :fullscreen::backdrop {
+  background-color: #020617;
+}

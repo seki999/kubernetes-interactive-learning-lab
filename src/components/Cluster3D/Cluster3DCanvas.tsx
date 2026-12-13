@@ -19,6 +19,7 @@ export interface Cluster3DCanvasProps {
   autoTour: boolean
   activeAnimation: TeachingAnimationSpec | null
   darkMode: boolean
+  showLabels?: boolean
   onSelectNode?: (node: Cluster3DNode) => void
   onWebGLUnavailable?: () => void
   heightClassName?: string
@@ -96,39 +97,65 @@ function createProceduralGeometry(kind: ComponentShapeKind): THREE.BufferGeometr
 function makeSpriteLabel(
   text: string,
   sublabel: string,
-  darkMode: boolean
+  darkMode: boolean,
+  highlighted: boolean
 ): THREE.Sprite {
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 72
+  canvas.width = 300
+  canvas.height = 80
   const ctx = canvas.getContext('2d')
   if (ctx) {
-    ctx.fillStyle = darkMode ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.9)'
-    ctx.strokeStyle = darkMode ? 'rgba(56, 189, 248, 0.5)' : 'rgba(14, 116, 144, 0.4)'
-    ctx.lineWidth = 2
+    ctx.fillStyle = highlighted
+      ? darkMode
+        ? 'rgba(14, 116, 144, 0.94)'
+        : 'rgba(240, 249, 255, 0.96)'
+      : darkMode
+        ? 'rgba(15, 23, 42, 0.82)'
+        : 'rgba(255, 255, 255, 0.88)'
+    ctx.strokeStyle = highlighted
+      ? '#0ea5e9'
+      : darkMode
+        ? 'rgba(148, 163, 184, 0.4)'
+        : 'rgba(100, 116, 139, 0.35)'
+    ctx.lineWidth = highlighted ? 4 : 2
     ctx.beginPath()
-    ctx.roundRect(4, 4, 248, 64, 10)
+    ctx.roundRect(4, 4, 292, 72, 14)
     ctx.fill()
     ctx.stroke()
 
-    ctx.fillStyle = darkMode ? '#f8fafc' : '#0f172a'
-    ctx.font = 'bold 21px sans-serif'
+    ctx.fillStyle = highlighted
+      ? darkMode
+        ? '#ffffff'
+        : '#0369a1'
+      : darkMode
+        ? '#f1f5f9'
+        : '#0f172a'
+    ctx.font = 'bold 24px sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText(text.slice(0, 22), 128, 32)
+    ctx.fillText(text.slice(0, 22), 150, 35)
 
-    ctx.fillStyle = darkMode ? '#94a3b8' : '#475569'
-    ctx.font = '15px sans-serif'
-    ctx.fillText(sublabel.slice(0, 26), 128, 56)
+    ctx.fillStyle = highlighted
+      ? darkMode
+        ? '#e0f2fe'
+        : '#0284c7'
+      : darkMode
+        ? '#94a3b8'
+        : '#475569'
+    ctx.font = '16px sans-serif'
+    ctx.fillText(sublabel.slice(0, 26), 150, 61)
   }
   const texture = new THREE.CanvasTexture(canvas)
   texture.needsUpdate = true
   const material = new THREE.SpriteMaterial({
     map: texture,
     transparent: true,
-    depthTest: false,
+    opacity: highlighted ? 1 : 0.85,
+    depthTest: !highlighted,
+    depthWrite: false,
   })
   const sprite = new THREE.Sprite(material)
-  sprite.scale.set(2.9, 0.82, 1)
+  sprite.scale.set(2.1, 0.56, 1)
+  sprite.renderOrder = highlighted ? 20 : 2
   return sprite
 }
 
@@ -162,6 +189,7 @@ export default function Cluster3DCanvas({
   autoTour,
   activeAnimation,
   darkMode,
+  showLabels = true,
   onSelectNode,
   onWebGLUnavailable,
   heightClassName = 'h-[480px]',
@@ -182,6 +210,9 @@ export default function Cluster3DCanvas({
   const pulseMeshesRef = useRef<
     Array<{ mesh: THREE.Mesh; baseScale: number; speed: number }>
   >([])
+  const labelSpritesRef = useRef<Array<{ sprite: THREE.Sprite; highlighted: boolean }>>(
+    []
+  )
   const particleMetaRef = useRef<{
     mesh: THREE.InstancedMesh | null
     tracks: Array<{
@@ -253,7 +284,10 @@ export default function Cluster3DCanvas({
     const height = Math.max(container.clientHeight, 260)
     // Performance safeguard: clamp device pixel ratio <= 2
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setSize(width, height)
+    renderer.setSize(width, height, false)
+    renderer.domElement.style.width = '100%'
+    renderer.domElement.style.height = '100%'
+    renderer.domElement.style.display = 'block'
     container.innerHTML = ''
     container.appendChild(renderer.domElement)
 
@@ -334,17 +368,21 @@ export default function Cluster3DCanvas({
     renderer.domElement.addEventListener('click', handleClick)
     renderer.domElement.addEventListener('pointermove', handlePointerMove)
 
+    const syncRendererSize = () => {
+      const w = Math.max(container.clientWidth, 240)
+      const h = Math.max(container.clientHeight, 200)
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+      renderer.setSize(w, h, false)
+    }
+
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => {
-            const w = Math.max(container.clientWidth, 240)
-            const h = Math.max(container.clientHeight, 200)
-            camera.aspect = w / h
-            camera.updateProjectionMatrix()
-            renderer.setSize(w, h)
-          })
+        ? new ResizeObserver(syncRendererSize)
         : undefined
     resizeObserver?.observe(container)
+    window.addEventListener('resize', syncRendererSize)
+    document.addEventListener('fullscreenchange', syncRendererSize)
 
     const dummy = new THREE.Object3D()
     let rafId = 0
@@ -394,6 +432,21 @@ export default function Cluster3DCanvas({
         pMeta.mesh.instanceMatrix.needsUpdate = true
       }
 
+      // Keep sprite labels crisp & consistent in screen size; fade out non-highlighted foreground clutter near the lens
+      for (const entry of labelSpritesRef.current) {
+        const dist = camera.position.distanceTo(entry.sprite.position)
+        const baseWidth = Math.min(Math.max(dist * 0.105, 0.85), 2.35)
+        const widthScale = entry.highlighted ? baseWidth * 1.18 : baseWidth
+        entry.sprite.scale.set(widthScale, widthScale * 0.27, 1)
+        if (entry.highlighted) {
+          entry.sprite.material.opacity = 1
+        } else if (dist < 6.5) {
+          entry.sprite.material.opacity = Math.max(0.08, ((dist - 2.2) / 4.3) * 0.82)
+        } else {
+          entry.sprite.material.opacity = 0.84
+        }
+      }
+
       controls.update()
       renderer.render(scene, camera)
     }
@@ -403,6 +456,8 @@ export default function Cluster3DCanvas({
     return () => {
       window.cancelAnimationFrame(rafId)
       resizeObserver?.disconnect()
+      window.removeEventListener('resize', syncRendererSize)
+      document.removeEventListener('fullscreenchange', syncRendererSize)
       renderer.domElement.removeEventListener('click', handleClick)
       renderer.domElement.removeEventListener('pointermove', handlePointerMove)
       controls.dispose()
@@ -414,6 +469,7 @@ export default function Cluster3DCanvas({
       controlsRef.current = null
       clickableMeshesRef.current = []
       pulseMeshesRef.current = []
+      labelSpritesRef.current = []
       particleMetaRef.current = { mesh: null, tracks: [] }
     }
   }, [webglReady, darkMode])
@@ -427,6 +483,7 @@ export default function Cluster3DCanvas({
     group.clear()
     clickableMeshesRef.current = []
     pulseMeshesRef.current = []
+    labelSpritesRef.current = []
     particleMetaRef.current = { mesh: null, tracks: [] }
 
     const highlightSet = new Set(highlightComponents.map((h) => h.toLowerCase()))
@@ -489,14 +546,25 @@ export default function Cluster3DCanvas({
         group.add(ring)
       }
 
-      // Floating readable canvas sprite label
-      const labelSprite = makeSpriteLabel(node.label, node.sublabel, darkMode)
-      labelSprite.position.set(
-        node.position[0],
-        node.position[1] + (node.componentId === 'worker-node' ? -0.95 : 1.35),
-        node.position[2]
-      )
-      group.add(labelSprite)
+      // Floating readable canvas sprite label (always show for highlighted/selected, otherwise controlled by showLabels)
+      if (showLabels || isHighlighted) {
+        const labelSprite = makeSpriteLabel(
+          node.label,
+          node.sublabel,
+          darkMode,
+          isHighlighted
+        )
+        labelSprite.position.set(
+          node.position[0],
+          node.position[1] + (node.componentId === 'worker-node' ? -0.95 : 1.25),
+          node.position[2]
+        )
+        group.add(labelSprite)
+        labelSpritesRef.current.push({
+          sprite: labelSprite,
+          highlighted: isHighlighted,
+        })
+      }
     }
 
     // InstancedMesh optimization for all repeated Container mini-cubes
@@ -596,7 +664,15 @@ export default function Cluster3DCanvas({
       group.add(pInst)
       particleMetaRef.current = { mesh: pInst, tracks: particleTracks }
     }
-  }, [graph, opacity, highlightComponents, selectedNodeId, darkMode, activeAnimation])
+  }, [
+    graph,
+    opacity,
+    highlightComponents,
+    selectedNodeId,
+    darkMode,
+    activeAnimation,
+    showLabels,
+  ])
 
   if (!webglReady) {
     return null

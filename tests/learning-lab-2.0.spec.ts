@@ -86,6 +86,21 @@ test.describe('Kubernetes Interactive Learning Lab 2.0 E2E Verification', () => 
       fullPage: false,
     })
 
+    // Enter fullscreen and verify 3D canvas expands to fill the viewport height cleanly
+    await page.getByRole('button', { name: '全屏', exact: true }).click()
+    await expect(page.getByRole('button', { name: '退出全屏' })).toBeVisible()
+    const fsBox = await canvas.boundingBox()
+    const viewport = page.viewportSize()
+    if (fsBox && viewport) {
+      expect(fsBox.height).toBeGreaterThan(viewport.height * 0.65)
+    }
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '02b-cluster-3d-fullscreen.png'),
+      fullPage: false,
+    })
+    await page.getByRole('button', { name: '退出全屏' }).click()
+    await expect(page.getByRole('button', { name: '全屏', exact: true })).toBeVisible()
+
     // Switch to 2D topology to verify original view is preserved
     await page.getByRole('button', { name: '2D 拓扑图' }).click()
     await expect(
