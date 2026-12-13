@@ -69,6 +69,8 @@ export class TimelineEngine {
     speechEngine.stop()
     this.isPlaying = false
     this.fallbackReason = null
+    // Clear any stale animation from a previously viewed command/course before applying new script
+    sceneEngine.clearAnimation()
 
     const resumeIndex =
       startIndex !== undefined ? startIndex : progressEngine.getBookmark(script.id)
@@ -247,7 +249,20 @@ export class TimelineEngine {
       })
     }
     highlightEngine.applyStep(step)
-    sceneEngine.applyStep(step)
+    if (step.animation) {
+      sceneEngine.applyStep(step)
+    } else if (step.highlightComponents.length > 0) {
+      sceneEngine.applyStep({
+        ...step,
+        animation: {
+          type: 'api-sync',
+          targetComponents: step.highlightComponents,
+          labelZh: step.topic,
+        },
+      })
+    } else {
+      sceneEngine.applyStep(step)
+    }
   }
 }
 

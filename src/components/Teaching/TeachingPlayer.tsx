@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   SPEAKERS,
   formatFourLinePodcastScript,
+  highlightEngine,
   practiceEngine,
+  sceneEngine,
   useTeachingStore,
   type PracticeVerificationResult,
   type SubtitleMode,
@@ -457,12 +459,22 @@ export function TeachingPlayer({
             {activeStep.highlightComponents.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {activeStep.highlightComponents.map((comp) => (
-                  <span
+                  <button
                     key={comp}
-                    className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900/60 dark:text-sky-200"
+                    type="button"
+                    title={`点击在 3D 视图中聚焦高亮 ${comp}`}
+                    onClick={() => {
+                      highlightEngine.setHighlights({ components: [comp] })
+                      sceneEngine.triggerAnimation({
+                        type: 'api-sync',
+                        targetComponents: [comp],
+                        labelZh: `聚焦 3D 组件：${comp}`,
+                      })
+                    }}
+                    className="cursor-pointer rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 transition hover:bg-sky-600 hover:text-white dark:bg-sky-900/60 dark:text-sky-200 dark:hover:bg-sky-500"
                   >
                     3D: {comp}
-                  </span>
+                  </button>
                 ))}
               </div>
             )}

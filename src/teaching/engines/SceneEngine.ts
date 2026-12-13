@@ -49,11 +49,22 @@ export class SceneEngine {
     })
   }
 
+  clearAnimation(): void {
+    this.activeAnimation = null
+  }
+
   triggerAnimation(animation: TeachingAnimationSpec): void {
-    this.activeAnimation = animation
+    // Clone object reference so re-triggering the same animation reliably notifies React subscribers
+    const cloned: TeachingAnimationSpec = {
+      ...animation,
+      targetComponents: animation.targetComponents
+        ? [...animation.targetComponents]
+        : undefined,
+    }
+    this.activeAnimation = cloned
     emitTeachingEvent({
       type: 'ANIMATION_TRIGGERED',
-      payload: animation,
+      payload: cloned,
     })
   }
 }

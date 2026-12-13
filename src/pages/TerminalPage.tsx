@@ -13,8 +13,10 @@ import {
 } from '@/data/teaching/terminalCommandScripts'
 import { useEtcdStore } from '@/kubernetes/api-server/store'
 import {
+  highlightEngine,
   practiceEngine,
   progressEngine,
+  sceneEngine,
   type PracticeVerificationResult,
   type TeachingPracticeTask,
 } from '@/teaching'
@@ -182,6 +184,21 @@ export function TerminalPage() {
     (event: ExecutedTerminalCommand) => {
       setLastExecuted(event)
 
+      // Drive immediate 3D spotlight + camera framing for the executed command's affected components
+      const tokens = event.command.trim().split(/\s+/)
+      const sub = tokens[0] === 'kubectl' ? tokens[1] : tokens[0]
+      const matchedGuide =
+        TERMINAL_COMMAND_GUIDES.find((g) => g.subcommand === sub) ?? activeGuide
+      highlightEngine.setHighlights({
+        components: matchedGuide.archImpactComponents,
+        commandText: event.command,
+      })
+      sceneEngine.triggerAnimation({
+        type: 'api-sync',
+        targetComponents: matchedGuide.archImpactComponents,
+        labelZh: `执行 ${event.command.slice(0, 32)}`,
+      })
+
       if (mode === 'guided' || mode === 'solo') {
         const practiceStep = activeScript.steps.find((s) => s.practiceTask)
         if (practiceStep?.practiceTask) {
@@ -210,7 +227,7 @@ export function TerminalPage() {
         setExamResults(updated)
       }
     },
-    [mode, activeScript]
+    [mode, activeScript, activeGuide]
   )
 
   const handleEvaluateExam = () => {

@@ -70,6 +70,7 @@ export interface TeachingAnimationSpec {
   type: TeachingAnimationType
   sourceComponent?: string
   targetComponent?: string
+  targetComponents?: string[]
   labelZh?: string
   labelEn?: string
 }

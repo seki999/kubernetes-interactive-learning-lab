@@ -125,6 +125,13 @@ test.describe('Kubernetes Interactive Learning Lab 2.0 E2E Verification', () => 
       timeout: 10000,
     })
 
+    // Click the interactive 3D animation button and verify dramatic 3D spotlight highlight activates
+    const animBtn = page.getByRole('button', { name: /演示 3D 动画|正在高亮演示/ })
+    await expect(animBtn).toBeVisible({ timeout: 10000 })
+    await animBtn.click()
+    await expect(page.getByText(/3D 聚焦高亮：/)).toBeVisible({ timeout: 5000 })
+    await page.waitForTimeout(400)
+
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '03-terminal.png'),
       fullPage: false,
