@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { traceSourceLabel, useTraceStore } from '@/stores/useTraceStore'
 import { Cluster3DView } from '@/components/Cluster3D/Cluster3DView'
 import { TeachingPlayer } from '@/components/Teaching/TeachingPlayer'
+import { ResizableSplitPane } from '@/components/Layout/ResizableSplitPane'
 import {
   TRACE_SCENARIO_GUIDES,
   TRACE_SCENARIO_SCRIPTS,
@@ -356,23 +357,32 @@ export function TracePage() {
           </pre>
         )}
 
-        <div className="mt-3 grid gap-3 lg:grid-cols-2">
-          <Cluster3DView
-            compact
-            hidePlayer
-            externalHighlights={active3DHighlights}
-            heightClassName="h-64"
-          />
-          <TeachingPlayer
-            script={activeScenarioScript}
-            compact
-            onRunCommand={(cmd) => {
-              setQuickCommand(cmd)
-              const res = runKubectlCommand(cmd)
-              setTriggerLog(`$ ${cmd}\n${res.lines.slice(0, 4).join('\n')}`)
-            }}
-          />
-        </div>
+        <ResizableSplitPane
+          storageKey="k8s-lab-split-trace-podcast-v1"
+          defaultRightPercent={52}
+          minRightPercent={25}
+          maxRightPercent={75}
+          className="mt-3"
+          left={
+            <Cluster3DView
+              compact
+              hidePlayer
+              externalHighlights={active3DHighlights}
+              heightClassName="h-72"
+            />
+          }
+          right={
+            <TeachingPlayer
+              script={activeScenarioScript}
+              compact
+              onRunCommand={(cmd) => {
+                setQuickCommand(cmd)
+                const res = runKubectlCommand(cmd)
+                setTriggerLog(`$ ${cmd}\n${res.lines.slice(0, 4).join('\n')}`)
+              }}
+            />
+          }
+        />
       </section>
 
       {/* Existing Filters */}

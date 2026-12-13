@@ -14,6 +14,7 @@ import { CourseDiagram } from '@/components/Course/CourseDiagram'
 import { TeachingPlayer } from '@/components/Teaching/TeachingPlayer'
 import { RichQuizPanel } from '@/components/Teaching/RichQuizPanel'
 import { Cluster3DView } from '@/components/Cluster3D/Cluster3DView'
+import { ResizableSplitPane } from '@/components/Layout/ResizableSplitPane'
 import { runKubectlCommand } from '@/terminal/commands/runKubectlCommand'
 import { progressEngine } from '@/teaching'
 
@@ -148,31 +149,39 @@ function CourseDetailBody({ course }: { course: (typeof COURSES)[number] }) {
         </div>
       </div>
 
-      {/* Dual-speaker Alex & Ken Player + Synced 3D Architecture Preview */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        {teachingScript && (
-          <TeachingPlayer script={teachingScript} onRunCommand={handleRunCommand} />
-        )}
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-700 dark:text-slate-200">
-              本课联动 3D 架构演示（高亮：{meta.components3d.join(' · ')}）
-            </span>
-            <Link
-              to="/cluster?view=3d"
-              className="text-sky-600 hover:underline dark:text-sky-400"
-            >
-              全屏 3D 探索 →
-            </Link>
+      {/* Dual-speaker Alex & Ken Player + Synced 3D Architecture Preview (draggable split) */}
+      <ResizableSplitPane
+        storageKey="k8s-lab-split-course-podcast-v1"
+        defaultRightPercent={42}
+        minRightPercent={25}
+        maxRightPercent={70}
+        left={
+          teachingScript ? (
+            <TeachingPlayer script={teachingScript} onRunCommand={handleRunCommand} />
+          ) : null
+        }
+        right={
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-700 dark:text-slate-200">
+                本课联动 3D 架构演示（高亮：{meta.components3d.join(' · ')}）
+              </span>
+              <Link
+                to="/cluster?view=3d"
+                className="text-sky-600 hover:underline dark:text-sky-400"
+              >
+                全屏 3D 探索 →
+              </Link>
+            </div>
+            <Cluster3DView
+              compact
+              hidePlayer
+              externalHighlights={meta.components3d}
+              heightClassName="h-72"
+            />
           </div>
-          <Cluster3DView
-            compact
-            hidePlayer
-            externalHighlights={meta.components3d}
-            heightClassName="h-72"
-          />
-        </div>
-      </div>
+        }
+      />
 
       <Section title="学习目标">
         <ul className="list-disc space-y-1 pl-5 text-sm">

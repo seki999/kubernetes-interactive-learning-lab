@@ -4,6 +4,7 @@ import { useThemeStore } from '@/stores/useThemeStore'
 import { ResourceDetailPanel } from '@/components/ResourceDetailPanel'
 import { ClusterTopology } from '@/components/Topology/ClusterTopology'
 import { TeachingPlayer } from '@/components/Teaching/TeachingPlayer'
+import { ResizableSplitPane } from '@/components/Layout/ResizableSplitPane'
 import {
   CLUSTER_COMPONENT_SCRIPTS,
   CLUSTER_COMPONENT_SPECS,
@@ -218,6 +219,140 @@ export function Cluster3DView({
     isFullscreen || fillContainer
       ? 'flex-1 min-h-0'
       : (heightClassName ?? (compact ? 'h-64' : 'h-[540px]'))
+
+  const stageContent = (
+    <>
+      {webglFallback ? (
+        <div
+          className={`rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/40 ${
+            isFullscreen ? 'flex min-h-0 flex-1 flex-col' : ''
+          }`}
+        >
+          <p className="font-semibold text-amber-800 dark:text-amber-300">
+            当前浏览器环境未启用 WebGL，已自动降级为 2D
+            交互拓扑图（保证功能完整可用，不出现空白页）。
+          </p>
+          {!compact &&
+            typeof navigator !== 'undefined' &&
+            !/jsdom/i.test(navigator.userAgent) && (
+              <div className={isFullscreen ? 'mt-2 min-h-0 flex-1' : 'mt-2 h-[420px]'}>
+                <ClusterTopology />
+              </div>
+            )}
+        </div>
+      ) : (
+        <Suspense
+          fallback={
+            <div
+              className={`flex items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 ${resolvedCanvasHeightClass}`}
+            >
+              正在按需加载 3D 架构引擎……
+            </div>
+          }
+        >
+          <LazyCluster3DCanvas
+            graph={graph}
+            opacity={opacity}
+            highlightComponents={mergedHighlights}
+            selectedNodeId={selectedNodeId}
+            cameraTarget={effectiveCameraTarget}
+            autoTour={autoTour}
+            activeAnimation={activeAnimation}
+            darkMode={theme === 'dark'}
+            showLabels={showLabels}
+            onSelectNode={handleSelectNode}
+            onWebGLUnavailable={() => setWebglFallback(true)}
+            heightClassName={resolvedCanvasHeightClass}
+          />
+        </Suspense>
+      )}
+
+      {/* Connection Type Legend */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-slate-600 dark:text-slate-400">
+        <span className="font-semibold">连线类型说明：</span>
+        {Object.entries(RELATION_EDGE_STYLES).map(([key, style]) => (
+          <span key={key} className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block h-0.5 w-4"
+              style={{
+                backgroundColor: style.dashed ? 'transparent' : style.color,
+                borderTop: style.dashed ? `2px dashed ${style.color}` : 'none',
+              }}
+            />
+            {style.labelZh}
+          </span>
+        ))}
+        <span className="text-slate-400">
+          · 共 {graph.nodes.length} 个 3D 模型 / {graph.edges.length} 条关系连线
+        </span>
+      </div>
+
+      {cmdToast && (
+        <pre className="shrink-0 overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-xs text-emerald-300">
+          {cmdToast}
+        </pre>
+      )}
+    </>
+  )
+
+  const drawerContent = (
+    <>
+      {selectedNode && (
+        <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                {selectedNode.componentId}
+              </span>
+              <h3 className="mt-1 text-sm font-bold">{selectedNode.label}</h3>
+              <p className="text-slate-500">{selectedNode.sublabel}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedNodeId(null)}
+              className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 dark:border-slate-700"
+            >
+              关闭
+            </button>
+          </div>
+
+          {selectedSpec && (
+            <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+              <p className="text-slate-700 dark:text-slate-200">
+                <strong>几何标识：</strong>
+                {selectedSpec.geometryLabel}
+              </p>
+              <p className="text-slate-700 dark:text-slate-200">
+                {selectedSpec.summaryZh}
+              </p>
+              {selectedSpec.simulationNoteZh && (
+                <p className="rounded bg-amber-50 p-1.5 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  模拟范围：{selectedSpec.simulationNoteZh}
+                </p>
+              )}
+            </div>
+          )}
+
+          {selectedNode.resource && !useTeachingSandbox && (
+            <div className="mt-3 border-t border-slate-200 pt-2 dark:border-slate-800">
+              <ResourceDetailPanel
+                resource={selectedNode.resource}
+                onDeleted={() => setSelectedNodeId(null)}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {!hidePlayer && showGuidedPanel && (
+        <TeachingPlayer
+          script={activeScript}
+          compact
+          onRunCommand={handleRunTeachingCommand}
+        />
+      )}
+    </>
+  )
 
   return (
     <div
@@ -451,163 +586,40 @@ export function Cluster3DView({
         </div>
       )}
 
-      {/* Main 3D Stage + Optional Detail/Teaching Panel */}
-      <div
-        className={
-          isFullscreen || fillContainer
-            ? 'flex min-h-0 flex-1 gap-3 overflow-hidden'
-            : `grid gap-3 ${
-                showSideDrawer ? 'lg:grid-cols-[minmax(0,1fr)_24.5rem]' : 'grid-cols-1'
-              }`
-        }
-      >
+      {/* Main 3D Stage + Draggable Detail/Teaching Panel */}
+      {showSideDrawer ? (
+        <ResizableSplitPane
+          storageKey="k8s-lab-split-cluster3d-podcast-v1"
+          defaultRightPercent={44}
+          minRightPercent={22}
+          maxRightPercent={72}
+          className={
+            isFullscreen || fillContainer ? 'min-h-0 flex-1 overflow-hidden' : ''
+          }
+          leftClassName={
+            isFullscreen || fillContainer
+              ? 'flex min-h-0 flex-col gap-1.5'
+              : 'flex flex-col gap-2'
+          }
+          rightClassName={
+            isFullscreen
+              ? 'flex h-full flex-col gap-3 overflow-y-auto pr-0.5'
+              : 'flex max-h-[76vh] min-h-[520px] flex-col gap-3 overflow-auto pr-0.5'
+          }
+          left={stageContent}
+          right={drawerContent}
+        />
+      ) : (
         <div
           className={
             isFullscreen || fillContainer
-              ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-1.5'
+              ? 'flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden'
               : 'flex flex-col gap-2'
           }
         >
-          {webglFallback ? (
-            <div
-              className={`rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/40 ${
-                isFullscreen ? 'flex min-h-0 flex-1 flex-col' : ''
-              }`}
-            >
-              <p className="font-semibold text-amber-800 dark:text-amber-300">
-                当前浏览器环境未启用 WebGL，已自动降级为 2D
-                交互拓扑图（保证功能完整可用，不出现空白页）。
-              </p>
-              {!compact &&
-                typeof navigator !== 'undefined' &&
-                !/jsdom/i.test(navigator.userAgent) && (
-                  <div
-                    className={isFullscreen ? 'mt-2 min-h-0 flex-1' : 'mt-2 h-[420px]'}
-                  >
-                    <ClusterTopology />
-                  </div>
-                )}
-            </div>
-          ) : (
-            <Suspense
-              fallback={
-                <div
-                  className={`flex items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 ${resolvedCanvasHeightClass}`}
-                >
-                  正在按需加载 3D 架构引擎……
-                </div>
-              }
-            >
-              <LazyCluster3DCanvas
-                graph={graph}
-                opacity={opacity}
-                highlightComponents={mergedHighlights}
-                selectedNodeId={selectedNodeId}
-                cameraTarget={effectiveCameraTarget}
-                autoTour={autoTour}
-                activeAnimation={activeAnimation}
-                darkMode={theme === 'dark'}
-                showLabels={showLabels}
-                onSelectNode={handleSelectNode}
-                onWebGLUnavailable={() => setWebglFallback(true)}
-                heightClassName={resolvedCanvasHeightClass}
-              />
-            </Suspense>
-          )}
-
-          {/* Connection Type Legend */}
-          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-slate-600 dark:text-slate-400">
-            <span className="font-semibold">连线类型说明：</span>
-            {Object.entries(RELATION_EDGE_STYLES).map(([key, style]) => (
-              <span key={key} className="inline-flex items-center gap-1.5">
-                <span
-                  className="inline-block h-0.5 w-4"
-                  style={{
-                    backgroundColor: style.dashed ? 'transparent' : style.color,
-                    borderTop: style.dashed ? `2px dashed ${style.color}` : 'none',
-                  }}
-                />
-                {style.labelZh}
-              </span>
-            ))}
-            <span className="text-slate-400">
-              · 共 {graph.nodes.length} 个 3D 模型 / {graph.edges.length} 条关系连线
-            </span>
-          </div>
-
-          {cmdToast && (
-            <pre className="shrink-0 overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-xs text-emerald-300">
-              {cmdToast}
-            </pre>
-          )}
+          {stageContent}
         </div>
-
-        {/* Right Side Panel: Selected Component Details + Dual-Speaker Teaching Player */}
-        {showSideDrawer && (
-          <div
-            className={
-              isFullscreen
-                ? 'flex h-full w-[420px] max-w-[38vw] shrink-0 flex-col gap-3 overflow-y-auto pr-0.5'
-                : 'flex max-h-[76vh] min-h-[520px] flex-col gap-3 overflow-auto'
-            }
-          >
-            {selectedNode && (
-              <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-                      {selectedNode.componentId}
-                    </span>
-                    <h3 className="mt-1 text-sm font-bold">{selectedNode.label}</h3>
-                    <p className="text-slate-500">{selectedNode.sublabel}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedNodeId(null)}
-                    className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 dark:border-slate-700"
-                  >
-                    关闭
-                  </button>
-                </div>
-
-                {selectedSpec && (
-                  <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
-                    <p className="text-slate-700 dark:text-slate-200">
-                      <strong>几何标识：</strong>
-                      {selectedSpec.geometryLabel}
-                    </p>
-                    <p className="text-slate-700 dark:text-slate-200">
-                      {selectedSpec.summaryZh}
-                    </p>
-                    {selectedSpec.simulationNoteZh && (
-                      <p className="rounded bg-amber-50 p-1.5 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                        模拟范围：{selectedSpec.simulationNoteZh}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {selectedNode.resource && !useTeachingSandbox && (
-                  <div className="mt-3 border-t border-slate-200 pt-2 dark:border-slate-800">
-                    <ResourceDetailPanel
-                      resource={selectedNode.resource}
-                      onDeleted={() => setSelectedNodeId(null)}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {!hidePlayer && showGuidedPanel && (
-              <TeachingPlayer
-                script={activeScript}
-                compact
-                onRunCommand={handleRunTeachingCommand}
-              />
-            )}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   )
 }

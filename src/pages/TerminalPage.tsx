@@ -6,6 +6,7 @@ import {
 } from '@/components/Terminal/KubectlTerminal'
 import { TeachingPlayer } from '@/components/Teaching/TeachingPlayer'
 import { Cluster3DView } from '@/components/Cluster3D/Cluster3DView'
+import { ResizableSplitPane } from '@/components/Layout/ResizableSplitPane'
 import {
   TERMINAL_COMMAND_GUIDES,
   TERMINAL_COMMAND_SCRIPTS,
@@ -316,220 +317,231 @@ export function TerminalPage() {
         </div>
       )}
 
-      {/* Top Split Workspace (~65%): Terminal Left + Teaching/Practice Inspector Right */}
-      <div className="grid min-h-[220px] flex-1 gap-3 overflow-hidden lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="flex min-h-0 flex-col gap-1.5">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-200">
-              实时 xterm.js 终端（支持 Tab 补全 / ↑↓ 历史 / Ctrl+C）
-            </span>
-            {mode !== 'solo' && mode !== 'exam' && (
-              <button
-                type="button"
-                onClick={() => terminalRef.current?.typeAndRun(activeGuide.demoCommand)}
-                className="rounded-md bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-700"
-              >
-                ▶ 自动输入演示：{activeGuide.demoCommand}
-              </button>
-            )}
-          </div>
-
-          <div className="min-h-0 flex-1">
-            <KubectlTerminal
-              ref={terminalRef}
-              onCommandExecuted={handleCommandExecuted}
-            />
-          </div>
-
-          {lastExecuted && (
-            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center justify-between">
-                <span className="font-mono font-semibold text-sky-700 dark:text-sky-300">
-                  最近执行：$ {lastExecuted.command}
-                </span>
-                <span
-                  className={
-                    lastExecuted.isError
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-emerald-600 dark:text-emerald-400'
-                  }
-                >
-                  {lastExecuted.isError ? '返回错误或边界提示' : '执行成功'}
-                </span>
-              </div>
-              {mode === 'teach' && (
-                <p className="mt-1 text-slate-600 dark:text-slate-300">
-                  输出解读：{activeGuide.outputExplainZh}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Right Side Teaching / Mode Inspector */}
-        <div className="flex min-h-0 flex-col gap-3 overflow-auto pr-1">
-          {mode === 'teach' && (
-            <>
-              <TeachingPlayer
-                script={activeScript}
-                compact
-                onRunCommand={(cmd) => terminalRef.current?.typeAndRun(cmd)}
-              />
-
-              <section className="rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold">
-                    kubectl {activeGuide.subcommand} 速查卡
-                  </h2>
-                  {!activeGuide.implemented && (
-                    <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                      模拟器明确未实现
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 text-slate-700 dark:text-slate-200">
-                  <strong>用途：</strong>
-                  {activeGuide.purposeZh}
-                </p>
-                <p className="mt-1 font-mono text-[11px] text-sky-700 dark:text-sky-300">
-                  <strong>语法：</strong>
-                  {activeGuide.syntax}
-                </p>
-                {activeGuide.flags.length > 0 && (
-                  <div className="mt-2">
-                    <strong>常用参数：</strong>
-                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600 dark:text-slate-300">
-                      {activeGuide.flags.map((f) => (
-                        <li key={f.flag}>
-                          <code>{f.flag}</code>：{f.descZh}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <p className="mt-2 text-slate-600 dark:text-slate-300">
-                  <strong>3D 架构变化：</strong>
-                  {activeGuide.archImpactZh}
-                </p>
-                <p className="mt-1 text-red-700 dark:text-red-300">
-                  <strong>常见错误：</strong>
-                  {activeGuide.commonMistakesZh}
-                </p>
-              </section>
-            </>
-          )}
-
-          {mode === 'guided' && (
-            <section className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/50 p-4 text-sm dark:border-sky-900 dark:bg-sky-950/30">
-              <h2 className="font-bold">跟练模式：kubectl {activeGuide.subcommand}</h2>
-              <p>{activeGuide.practicePromptZh}</p>
-              <div className="rounded-md bg-slate-900 p-2.5 font-mono text-xs text-sky-300">
-                参考语法：{activeGuide.syntax}
-                <br />
-                示例命令：{activeGuide.demoCommand}
-              </div>
-              <div className="flex flex-wrap gap-2">
+      {/* Top Resizable Split Workspace (~65%): Terminal Left + Draggable Podcast/Practice Inspector Right */}
+      <ResizableSplitPane
+        storageKey="k8s-lab-split-terminal-podcast-v1"
+        defaultRightPercent={48}
+        minRightPercent={24}
+        maxRightPercent={75}
+        className="min-h-[220px] flex-1 overflow-hidden"
+        leftClassName="flex min-h-0 flex-col gap-1.5"
+        rightClassName="flex min-h-0 flex-col gap-3 overflow-auto pr-1"
+        left={
+          <>
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                实时 xterm.js 终端（支持 Tab 补全 / ↑↓ 历史 / Ctrl+C）
+              </span>
+              {mode !== 'solo' && mode !== 'exam' && (
                 <button
                   type="button"
                   onClick={() => terminalRef.current?.typeAndRun(activeGuide.demoCommand)}
-                  className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+                  className="rounded-md bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-700"
                 >
-                  自动填入并演示
+                  ▶ 自动输入演示：{activeGuide.demoCommand}
                 </button>
-              </div>
-              {practiceFeedback && (
-                <p
-                  className={`rounded-md p-2 text-xs font-semibold ${
-                    practiceFeedback.passed
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
-                  }`}
-                >
-                  {practiceFeedback.passed ? '✓ ' : '⚠ '}
-                  {practiceFeedback.messageZh}
-                </p>
               )}
-            </section>
-          )}
+            </div>
 
-          {mode === 'solo' && (
-            <section className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 text-sm dark:border-indigo-900 dark:bg-indigo-950/30">
-              <h2 className="font-bold">独立练习模式（无命令提示）</h2>
-              <p>{activeGuide.practicePromptZh}</p>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                请在左侧终端独立敲出等价的 kubectl
-                命令，系统将根据真实模拟输出与集群状态自动判定。
-              </p>
-              {practiceFeedback && (
-                <p
-                  className={`rounded-md p-2 text-xs font-semibold ${
-                    practiceFeedback.passed
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
-                  }`}
-                >
-                  {practiceFeedback.passed ? '✓ ' : '⚠ '}
-                  {practiceFeedback.messageZh}
-                </p>
-              )}
-            </section>
-          )}
+            <div className="min-h-0 flex-1">
+              <KubectlTerminal
+                ref={terminalRef}
+                onCommandExecuted={handleCommandExecuted}
+              />
+            </div>
 
-          {mode === 'exam' && (
-            <section className="space-y-3 rounded-xl border border-emerald-200 bg-white p-4 text-sm dark:border-emerald-900 dark:bg-slate-900">
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold">kubectl 实战考试模式</h2>
-                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                  已通过 {passedExamCount}/{EXAM_CHALLENGES.length}
-                </span>
+            {lastExecuted && (
+              <div className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-semibold text-sky-700 dark:text-sky-300">
+                    最近执行：$ {lastExecuted.command}
+                  </span>
+                  <span
+                    className={
+                      lastExecuted.isError
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }
+                  >
+                    {lastExecuted.isError ? '返回错误或边界提示' : '执行成功'}
+                  </span>
+                </div>
+                {mode === 'teach' && (
+                  <p className="mt-1 text-slate-600 dark:text-slate-300">
+                    输出解读：{activeGuide.outputExplainZh}
+                  </p>
+                )}
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                在左侧终端完成以下全部真实集群操作（接受任意等价命令），点击“统一交卷验证”由虚拟
-                etcd 实时评分。
-              </p>
-              <ul className="space-y-2 text-xs">
-                {EXAM_CHALLENGES.map((ch) => {
-                  const res = examResults[ch.id]
-                  return (
-                    <li
-                      key={ch.id}
-                      className={`rounded-lg border p-2.5 ${
-                        res?.passed
-                          ? 'border-emerald-400 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30'
-                          : 'border-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      <p className="font-semibold">{ch.title}</p>
-                      <p className="mt-0.5 text-slate-600 dark:text-slate-300">
-                        {ch.objectiveZh}
-                      </p>
-                      {res && (
-                        <p
-                          className={`mt-1 font-medium ${
-                            res.passed
-                              ? 'text-emerald-700 dark:text-emerald-300'
-                              : 'text-amber-700 dark:text-amber-300'
-                          }`}
-                        >
-                          {res.passed ? '✓ ' : '✗ '}
-                          {res.messageZh}
+            )}
+          </>
+        }
+        right={
+          <>
+            {mode === 'teach' && (
+              <>
+                <TeachingPlayer
+                  script={activeScript}
+                  compact
+                  onRunCommand={(cmd) => terminalRef.current?.typeAndRun(cmd)}
+                />
+
+                <section className="rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold">
+                      kubectl {activeGuide.subcommand} 速查卡
+                    </h2>
+                    {!activeGuide.implemented && (
+                      <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                        模拟器明确未实现
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-slate-700 dark:text-slate-200">
+                    <strong>用途：</strong>
+                    {activeGuide.purposeZh}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] text-sky-700 dark:text-sky-300">
+                    <strong>语法：</strong>
+                    {activeGuide.syntax}
+                  </p>
+                  {activeGuide.flags.length > 0 && (
+                    <div className="mt-2">
+                      <strong>常用参数：</strong>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600 dark:text-slate-300">
+                        {activeGuide.flags.map((f) => (
+                          <li key={f.flag}>
+                            <code>{f.flag}</code>：{f.descZh}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="mt-2 text-slate-600 dark:text-slate-300">
+                    <strong>3D 架构变化：</strong>
+                    {activeGuide.archImpactZh}
+                  </p>
+                  <p className="mt-1 text-red-700 dark:text-red-300">
+                    <strong>常见错误：</strong>
+                    {activeGuide.commonMistakesZh}
+                  </p>
+                </section>
+              </>
+            )}
+
+            {mode === 'guided' && (
+              <section className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/50 p-4 text-sm dark:border-sky-900 dark:bg-sky-950/30">
+                <h2 className="font-bold">跟练模式：kubectl {activeGuide.subcommand}</h2>
+                <p>{activeGuide.practicePromptZh}</p>
+                <div className="rounded-md bg-slate-900 p-2.5 font-mono text-xs text-sky-300">
+                  参考语法：{activeGuide.syntax}
+                  <br />
+                  示例命令：{activeGuide.demoCommand}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      terminalRef.current?.typeAndRun(activeGuide.demoCommand)
+                    }
+                    className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+                  >
+                    自动填入并演示
+                  </button>
+                </div>
+                {practiceFeedback && (
+                  <p
+                    className={`rounded-md p-2 text-xs font-semibold ${
+                      practiceFeedback.passed
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                    }`}
+                  >
+                    {practiceFeedback.passed ? '✓ ' : '⚠ '}
+                    {practiceFeedback.messageZh}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {mode === 'solo' && (
+              <section className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 text-sm dark:border-indigo-900 dark:bg-indigo-950/30">
+                <h2 className="font-bold">独立练习模式（无命令提示）</h2>
+                <p>{activeGuide.practicePromptZh}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  请在左侧终端独立敲出等价的 kubectl
+                  命令，系统将根据真实模拟输出与集群状态自动判定。
+                </p>
+                {practiceFeedback && (
+                  <p
+                    className={`rounded-md p-2 text-xs font-semibold ${
+                      practiceFeedback.passed
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                    }`}
+                  >
+                    {practiceFeedback.passed ? '✓ ' : '⚠ '}
+                    {practiceFeedback.messageZh}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {mode === 'exam' && (
+              <section className="space-y-3 rounded-xl border border-emerald-200 bg-white p-4 text-sm dark:border-emerald-900 dark:bg-slate-900">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-bold">kubectl 实战考试模式</h2>
+                  <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                    已通过 {passedExamCount}/{EXAM_CHALLENGES.length}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  在左侧终端完成以下全部真实集群操作（接受任意等价命令），点击“统一交卷验证”由虚拟
+                  etcd 实时评分。
+                </p>
+                <ul className="space-y-2 text-xs">
+                  {EXAM_CHALLENGES.map((ch) => {
+                    const res = examResults[ch.id]
+                    return (
+                      <li
+                        key={ch.id}
+                        className={`rounded-lg border p-2.5 ${
+                          res?.passed
+                            ? 'border-emerald-400 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30'
+                            : 'border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
+                        <p className="font-semibold">{ch.title}</p>
+                        <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                          {ch.objectiveZh}
                         </p>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-              <button
-                type="button"
-                onClick={handleEvaluateExam}
-                className="w-full rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                统一交卷验证真实集群状态
-              </button>
-            </section>
-          )}
-        </div>
-      </div>
+                        {res && (
+                          <p
+                            className={`mt-1 font-medium ${
+                              res.passed
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : 'text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {res.passed ? '✓ ' : '✗ '}
+                            {res.messageZh}
+                          </p>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+                <button
+                  type="button"
+                  onClick={handleEvaluateExam}
+                  className="w-full rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  统一交卷验证真实集群状态
+                </button>
+              </section>
+            )}
+          </>
+        }
+      />
 
       {/* Bottom Full-Width 3D Architecture Dock (fills bottom 35% of viewport height, 100% width) */}
       {showMini3D && (

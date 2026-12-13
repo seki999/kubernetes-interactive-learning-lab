@@ -154,6 +154,27 @@ test.describe('Kubernetes Interactive Learning Lab 2.0 E2E Verification', () => 
     await page.getByRole('button', { name: '应用配置' }).click()
     await expect(page.getByText(/已应用：Pod\/web-pod/)).toBeVisible()
 
+    // Verify podcast column splitter is draggable left/right and defaults to ~2x width (48%)
+    const splitter = page.getByRole('separator')
+    await expect(splitter).toBeVisible()
+    const initialVal = Number(await splitter.getAttribute('aria-valuenow'))
+    expect(initialVal).toBeGreaterThanOrEqual(45)
+    const splitterBox = await splitter.boundingBox()
+    if (splitterBox) {
+      await page.mouse.move(
+        splitterBox.x + splitterBox.width / 2,
+        splitterBox.y + splitterBox.height / 2
+      )
+      await page.mouse.down()
+      await page.mouse.move(splitterBox.x - 100, splitterBox.y + splitterBox.height / 2, {
+        steps: 5,
+      })
+      await page.mouse.up()
+      const widenedVal = Number(await splitter.getAttribute('aria-valuenow'))
+      expect(widenedVal).toBeGreaterThan(initialVal)
+      await splitter.dblclick()
+    }
+
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '04-yaml-lab.png'),
       fullPage: false,
